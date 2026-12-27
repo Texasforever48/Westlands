@@ -13,6 +13,7 @@ ROOT = Path(__file__).resolve().parents[1]
 ART = ROOT / 'Assets'
 FONT = Path('/System/Library/Fonts/Supplemental')
 ATLAS = json.loads((ROOT / '.build/atlas.json').read_bytes())
+CHINESE = json.loads((ROOT / 'release/zh-Hans.json').read_bytes())
 BOOK = ROOT / 'docs' / 'Westlands-Atlas.pdf'
 W, H = 900, 636
 INK, RED, RULE, IVORY, GOLD = '#16312c', '#783425', '#987440', '#fff2cf', '#e5c389'
@@ -78,14 +79,14 @@ art('MarkCoast.png',357,369,186,186)
 label('WESTLANDS',450,315,'Display',62,IVORY,9)
 label('A Traveller’s Atlas',450,261,'Italic',34,GOLD,1.1)
 art('ornament.png',309,198,282,39)
-label('中洲二十四景',450,162,'SongBold',19,IVORY,6)
+label(CHINESE['coverTitle'],450,162,'SongBold',19,IVORY,6)
 label('MITHLOND    /    IMLADRIS    /    ORTHANC',450,65,'Caps',11,GOLD,2.3)
 link('index',(30,30,W-30,H-30))
 pdf.showPage()
 
 page('index','Contents')
 label('Contents',450,560,'Display',34,INK,1.3)
-label('山河图志',450,532,'SongBold',14,RED,4)
+label(CHINESE['contentsTitle'],450,532,'SongBold',14,RED,4)
 line(450,90,450,493)
 for col,heading in enumerate(['Near at Hand','Far Afield']):
     x = 52 + 425*col

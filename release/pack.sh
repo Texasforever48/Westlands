@@ -9,6 +9,7 @@ short=$(plutil -extract CFBundleShortVersionString raw game/Info.plist)
     echo 'The release number must match the app version.' >&2
     exit 1
 }
+if [[ -e .git ]]; then python3 release/check_language.py; fi
 bash build.sh
 bash release/atlas.sh
 out="$PWD/dist/release"
@@ -17,7 +18,7 @@ app="Westlands/Westlands.app"
 mkdir -p "$stage/Westlands"
 ditto --norsrc --noextattr --noqtn dist/Westlands.app "$stage/$app"
 cp 'release/Read Me.txt' "$stage/Westlands/"
-cp release/zh-Hans.txt "$stage/Westlands/简体中文.txt"
+cp release/zh-Hans.txt "$stage/Westlands/Read Me (zh-Hans).txt"
 archive="Westlands-$version-macOS-arm64.zip"
 book="Westlands-Atlas-$version.pdf"
 atlas="Westlands-Atlas-$version.zip"
