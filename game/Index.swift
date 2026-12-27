@@ -37,11 +37,11 @@ extension Pen {
             ctx.stroke(sheet.insetBy(dx:t*s,dy:t*s))
         }
         place(spine/2,h/2,bindingScale){
-            write("山河图志",0,351,32,ivory,0.5,6,.initial)
+            write("The Atlas",0,351,32,ivory,0.5,6,.initial)
             let volume=volumeStart/12
             for i in 0...1{
                 let x:CGFloat=i==0 ? -68:68
-                write(i==0 ? "上卷  故地":"下卷  远行",x,304,17.5,i==volume ? ivory:dimGold,0.5,1.1,.title)
+                write(i==0 ? "I   Near at Hand":"II   Far Afield",x,304,17.5,i==volume ? ivory:dimGold,0.5,1.1,.title,limit:104)
                 if i==volume{
                     rule(x-45,286,x+45,286,gilt,0.74)
                     spark(x,286,4.2,gilt)
@@ -51,8 +51,7 @@ extension Pen {
             for j in 0..<3{
                 let y=plateY(4*j)+41
                 let heading=volume==0 ? Region.allCases[j].title:Road.itineraries[j]
-                write(heading,0,y,21,gilt,0.5,4.2,.initial)
-                let length=CGFloat(heading.count)*13+17
+                let length=write(heading,0,y,21,gilt,0.5,4.2,.initial,limit:219)/2+15
                 for dir:CGFloat in [-1,1] {
                     rule(dir*length,y,dir*137,y,dimGold.withAlphaComponent(0.65),0.85)
                     spark(dir*length,y,4.5,gilt)
@@ -67,13 +66,13 @@ extension Pen {
                     let turn=CGFloat(ease(v.ink))
                     let travel=jump==1 && v.previous/12==volume ? (1-turn)*(plateY(v.previous)-y):0
                     spark(-146,y+travel,8,gilt,0.88)
-                    penStroke(100,y+travel,43+12*turn,gilt)
+                    penStroke(122,y+travel,26+12*turn,gilt)
                 }
-                write(String(format:"%02d",i+1),-105,y,16.5,chosen ? gilt:dimGold,0.5,1.1,.caps)
-                write(plate.title,-68,y,chosen ? 21:19.5,color,0,1.9,chosen ? .initial:.text)
+                write(String(format:"%02d",i+1),-115,y,16.5,chosen ? gilt:dimGold,0.5,1.1,.caps)
+                write(plate.title,-84,y,chosen ? 20:19.5,color,0,1.9,chosen ? .title:.text,limit:194)
             }
             blossom(0,-317,191)
-            write("Tab  换卷     ↑ ↓  择景     ↵  前往",0,-356,15.5,gilt,0.5,0.4,.title)
+            write("Tab  Volume     ↑ ↓  View     ↵  Visit",0,-356,15.5,gilt,0.5,0.4,.title)
         }
         let area=printArea
         fill(area,forest)
@@ -90,15 +89,13 @@ extension Pen {
         printAt(v.page,t)
         let plate=Vista.all[v.page]
         place(mapMid,h/2,s){
-            let line=CGFloat(plate.title.count)*19+15
+            let line=write(plate.title,0,312,32,umber,0.5,5.3,.initial,limit:504)/2+22
             for d:CGFloat in [-1,1] {penStroke(line*d,312,d*86,cinnabar)}
-            write(plate.title,0,312,32,umber,0.5,5.3,.initial)
-            write(plate.caption,0,-196,25,cinnabar,0.5,0.35,.italic)
-            write(plate.note,0,-248,20,umber,0.5,1.12,.text)
+            write(plate.country,0,-196,25,cinnabar,0.5,0.35,game.english ? .italic:.title)
+            write(plate.note,0,-248,21,umber,0.5,1.12,.text,limit:712)
             rule(-114,-301,114,-301,umber.withAlphaComponent(0.44),0.92)
             spark(0,-301,7,cinnabar,0.91)
-            write("Esc    合上目录",0,-350,16.5,umber,0.5,1.1,.title)
-            if let r=plate.road{write(r.country,322,-350,16.5,cinnabar,1,2.2,.title)}
+            write("Esc    Close Index",0,-350,16.5,umber,0.5,1.1,.title)
         }
     }
 }

@@ -3,18 +3,18 @@ import simd
 
 enum Region:Int, CaseIterable {
     case havens, valley, tower
-    var title:String { ["灰港","瑞文戴尔","欧尔桑克"][rawValue] }
+    var title:String { ["The Grey Havens","Rivendell","Orthanc"][rawValue] }
     var caption:String { ["MITHLOND","RIVENDELL","ORTHANC"][rawValue] }
-    var story:String { ["西渡引路","暮星之书","真知晶球"][rawValue] }
-    var origin:String { ["西望露台","林间露台","艾辛格石道"][rawValue] }
-    var tagline:String { ["点亮三盏港灯，随白船驶入西海。","穿过飞瀑与金叶林，重读暮星之书。","进入萨鲁曼的黑塔，窥见远方。"][rawValue] }
+    var story:String { ["The Harbour Lights","The Book of the Evenstar","The Seeing-stone"][rawValue] }
+    var origin:String { ["West Terrace","Woodland Terrace","Isengard Road"][rawValue] }
+    var tagline:String { ["Light three lamps and sail into the West.","Pass the falls and read the Book of the Evenstar.","Enter Saruman’s tower and look into the distance."][rawValue] }
     var meshName:String { ["Coast","Valley","Tower"][rawValue] }
     var start:P { [P(0,13.85,54),P(0,10.3,51),P(0,3.70,91)][rawValue] }
     var pitch:Float { [-0.17,0.139,0.388][rawValue] }
     var wide:Float { [58,61,61][rawValue] }
     var sky:Int { [1,0,0][rawValue] }
-    var endTitle:String { ["三灯已明","暮星重现","远见已启"][rawValue] }
-    var replay:String { ["再次启航","再读星书","重观远境"][rawValue] }
+    var endTitle:String { ["The Lamps Are Lit","The Evenstar Returns","Far Sight"][rawValue] }
+    var replay:String { ["Sail Again","Read again","Look again"][rawValue] }
     var marks:[P] {
         switch self{
         case .havens: return [P(5.43,15.42917,53),P(7.1,4.9436,25.72),P(3.9948,4.9436,-5.19),P(-1.86,3.16,6)]

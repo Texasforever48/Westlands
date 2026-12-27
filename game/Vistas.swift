@@ -6,45 +6,44 @@ struct Vista {
     let road:Road?
     let sea:Bool
     let title:String
-    let caption:String
     let note:String
     let eye:P
     let focus:P
     let lens:Float
     let light:Int
     let slide:P
-    init(_ site:Region?,_ name:String,_ caption:String,_ note:String,
+    init(_ site:Region?,_ name:String,_ note:String,
          _ eye:P,_ focus:P,_ lens:Float,_ light:Int,_ slide:P = .zero,_ road:Road?=nil,_ sea:Bool=false){
         self.road=road;self.sea=sea
-        self.site=site;title=name;self.caption=caption;self.note=note
+        self.site=site;title=name;self.note=note
         self.eye=eye;self.focus=focus;self.lens=lens;self.light=light;self.slide=slide
     }
     static private(set) var all:[Vista]=local
     static func installRoad(_ assets:URL)throws{all=local+(try Road.load(assets))}
     static let local:[Vista]=[
-        Vista(.havens,"西望露台","The Grey Havens","落日的余晖从山口铺到白船旁。",
+        Vista(.havens,"West Terrace","Sunlight reaches through the cleft in the hills to the White Ship.",
               P(-3.74,15.89,57.32),P(-1.7,7.74,1.24),53,1,P(1.38,-0.31,-1.42)),
-        Vista(.havens,"白船泊处","At the Quay","缆绳已盘好，跳板还搭在船舷上。",
+        Vista(.havens,"At the Quay","The lines lie coiled. The gangplank still rests on the rail.",
               P(5.85,3.87,14.17),P(0.93,4.79,3.3),57,0,P(-0.62,0.09,-1.43)),
-        Vista(.havens,"临水长阶","The Harbour Steps","晨雾里，长阶两侧的灯还亮着。",
+        Vista(.havens,"The Harbour Steps","Lamps burn on either side of the steps in the morning mist.",
               P(12.57,5.44,-13.02),P(-1.73,10.45,28.66),45,2,P(2.52,0.35,-0.69)),
-        Vista(.havens,"出海口","The Western Passage","船头转向西边。再往前，就是大海了。",
+        Vista(.havens,"The Western Passage","The bow swings west. Ahead lies the open sea.",
               P(-11.84,13.12,-30.16),P(-2.9,8.55,-65.82),49,1,P(1.72,-0.57,-6.8)),
-        Vista(.valley,"布鲁南河谷","The Valley of the Bruinen","崖边的楼阁底下，还藏着一道小瀑布。",
+        Vista(.valley,"The Valley of the Bruinen","A small waterfall hides beneath the houses on the cliff.",
               P(-5.28,19.64,41.76),P(-19.8,16.45,-2.72),57,0,P(2.1,0.65,-2.2)),
-        Vista(.valley,"林谷长桥","The Bridge of Imladris","桥头的灯亮了，远山还留着一点日光。",
+        Vista(.valley,"The Bridge of Imladris","The bridge lamps are lit. Daylight lingers on the high peaks.",
               P(22.8,11.14,27.65),P(-4.2,12.07,22.1),56,1,P(-0.72,0.75,-2.61)),
-        Vista(.valley,"埃尔隆德之家","The Last Homely House","金叶树下有一盏小灯，沿它右侧的长阶上去就是正厅。",
+        Vista(.valley,"The Last Homely House","The stair beside the golden tree winds up to the great hall.",
               P(-8.29,12.72,27.86),P(1.82,17.82,-8.8),57,0,P(-1.52,-0.2,-1.63)),
-        Vista(.valley,"炉边藏书厅","The Hall of Books","书页摊开在石台上，炉火照亮了靠下的几排书脊。",
+        Vista(.valley,"The Hall of Books","Firelight falls on an open book and the lowest rows of bindings.",
               P(4.58,14.35,-18.82),P(-0.66,14.10,-21.91),51,4,P(-0.68,0.03,-0.49)),
-        Vista(.tower,"艾辛格石道","The Vale of Isengard","石道穿过草甸，在黑塔脚下变成一段陡阶。",
+        Vista(.tower,"Isengard Road","At the foot of the tower the stone road rises in a steep stair.",
               P(3.06,3.24,99.21),P(-1.93,45.08,-1),62,0,P(1.42,0,-3.85)),
-        Vista(.tower,"欧尔桑克塔冠","The Pinnacles of Orthanc","四座尖峰之间，有一方不设围栏的露台。",
+        Vista(.tower,"The Pinnacles of Orthanc","A terrace lies open to the wind between four jagged peaks.",
               P(57.4,127.82,22.85),P(0,86.45,0),44,1,P(-6.54,2.2,5.88)),
-        Vista(.tower,"萨鲁曼的书房","The Wizard’s Study","羽笔还插在墨水瓶里，旁边摊着一张地图。",
+        Vista(.tower,"The Wizard’s Study","A quill stands in its inkpot beside an unfolded map.",
               P(-4.89,14.35,4.78),P(-7.12,13.68,0.45),53,0,P(-0.75,0.1,0)),
-        Vista(.tower,"真知晶球","The Seeing-stone","走近些，能在球面上看见身后的塔门和雪山。",
+        Vista(.tower,"The Seeing-stone","The tower gate and the snowy peaks lie reflected in the stone.",
               P(-1.45,14.40,-3.39),P(0.13,13.97,-5.49),47,0,P(0.68,-0.18,-0.29))
     ]
 }
@@ -189,7 +188,7 @@ extension Game {
         case 8:
             keys.removeAll()
             if v.flying{v.reset()}
-            else{v.pans=false;v.flying=true;v.message("自由航拍")}
+            else{v.pans=false;v.flying=true;v.message("Free flight")}
         case 36,76,34:keys.removeAll();v.openBook(reduceMotion)
         case 18,19,20,21,23,22:v.change(chapter(key)-(v.pending ?? v.index),instant:reduceMotion)
         case 11:v.change((v.pending ?? v.index)<12 ? 12:-12,instant:reduceMotion)
@@ -197,11 +196,11 @@ extension Game {
         case 123,0,126:v.change(-1,instant:reduceMotion)
         case 124,2,125:v.change(1,instant:reduceMotion)
         case 48:v.sky=(v.sky+1)%skies.count;v.message(skies[v.sky])
-        case 49:if v.flying{v.reset();keys.removeAll()};v.pans.toggle();v.stepTime=0;v.message(v.pans ? "每十秒换一景":"已停在此景")
+        case 49:if v.flying{v.reset();keys.removeAll()};v.pans.toggle();v.stepTime=0;v.message(v.pans ? "A new view every ten seconds":"Tour paused")
         case 4:v.hidden.toggle()
         case 3:onFullscreen?()
         case 35:onScreenshot?()
-        case 46:mute.toggle();v.message(mute ? "已静音":"已开启环境声")
+        case 46:mute.toggle();v.message(mute ? "Sound off":"Sound on")
         case 15:keys.removeAll();v.reset()
         case 5:
             let place=v.current.site ?? region
@@ -247,7 +246,7 @@ extension Pen {
     func vistaLink(_ paper:Bool){
         if game.guide || game.confirm{return}
         let r=vistaButton,s=r.width/188
-        write("V   山河图志",r.midX,r.midY,17.3*s,paper ? umber:gilt,0.5,1.8*s,.title,shadow:!paper)
+        write("V   Atlas",r.midX,r.midY,17.3*s,paper ? umber:gilt,0.5,1.8*s,.title,shadow:!paper)
     }
     func tourHUD(_ v:VistaTour){
         let leaf=CGFloat(ease(v.leafOpacity))
@@ -263,17 +262,16 @@ extension Pen {
                 shadowEdge(NSRect(x:0,y:0,width:w,height:237*s),false,0.84)
                 shadowEdge(NSRect(x:0,y:0,width:w,height:106*s),false,0.41)
                 place(x,0,s){
-                    write(site,0,144,17,gilt,0,3,.title,shadow:true)
-                    let a=CGFloat(site.count)*20+13
+                    let a=write(site,0,144,17,gilt,0,3,.title,shadow:true)+13
                     rule(a,144,a+30,144,gilt,0.8)
                     write(String(format:"%02d   /   %02d",v.index+1,Vista.all.count),a+42,144,14,gilt,0,1,.caps,shadow:true)
                     write(v.current.title,0,102,33,ivory,0,3.3,.initial,shadow:true)
-                    write(v.current.note,0,53,18,ivory,0,0.45,.text,shadow:true)
+                    write(v.current.note,0,53,18,ivory,0,0.45,.text,shadow:true,limit:610)
                 }
-                let play=v.pans ? "停留":"巡游"
-                let line=v.flying ? "W A S D  移动     Q 降    E 升     C  归位" : "← →  换景      空格  "+play+"      C  航拍      Esc  返回"
+                let play=v.pans ? "Pause":"Tour"
+                let line=v.flying ? "W A S D  Move     Q  Down    E  Up     C  Reset" : game.language.text("← →  View      Space  ")+game.language.text(play)+game.language.text("      C  Flight      Esc  Back")
                 write(line,w-x,53*s,16*s,ivory,1,0.38*s,.title,shadow:true)
-                write("↵  目录     B  换卷     Tab  光景     H  藏字     P  拍照",w-x,87*s,15*s,gilt,1,0.51*s,.title,shadow:true)
+                write("↵  Index     B  Volume     Tab  Weather     H  Hide     P  Photo",w-x,87*s,15*s,gilt,1,0.51*s,.title,shadow:true)
             }
             if v.timer>0{place(w/2,h-53*s,s){wash(197,0.61);write(v.note,0,0,18,ivory,0.5,1,.title,shadow:true)}}
         }

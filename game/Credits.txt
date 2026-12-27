@@ -1,14 +1,16 @@
-中洲行旅
-MITHLOND  /  RIVENDELL  /  ORTHANC
+WESTLANDS
+Mithlond  /  Imladris  /  Orthanc
 
-受托尔金笔下的世界和玩家提供的灰港参考图启发的非官方同人游戏。
-城镇、港船、山脉、树木和室内陈设均使用三维网格。海浪、风雨、鸟鸣、脚步和灯声在本机合成。
+An unofficial fan game inspired by the writings of J. R. R. Tolkien.
+The game renders ships, towns, rivers, forests and interiors in Metal.
+Wind, rain, waves, birdsong, footsteps and chimes are synthesised locally.
 
-本作使用 Poly Haven 公开的 CC0 材质。
+Materials from Poly Haven, released under CC0
 Marble 01       https://polyhaven.com/a/marble_01
 Rock 3          https://polyhaven.com/a/rock_3
 Wooden Planks   https://polyhaven.com/a/wooden_planks
 
-手札与地图
-纸纹、版画、装帧花饰、罗盘、三地纹章与地图均为本作绘制。地图为游戏中的旅行示意，山川道路与比例经过取舍。
-行旅手札使用系统宋体与 Baskerville。翻页声由短促的滤波噪声合成。
+The Journal and Atlas
+The illustrations, charts and heraldic devices were made for this game.
+The map is a travel aid. Roads and distances are approximate.
+Hoefler Text, Baskerville and Songti SC are supplied by macOS.

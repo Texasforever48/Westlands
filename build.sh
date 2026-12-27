@@ -9,7 +9,7 @@ plutil -lint game/Info.plist
 swiftc -O -whole-module-optimization -swift-version 5 -target arm64-apple-macosx14.0 \
   -module-cache-path .build/modules game/*.swift -o "$bin/Mithlond"
 cp game/Info.plist "$app/Contents/"
-cp game/Credits.txt game/Light.metal Assets/* "$res/"
+cp game/zh-Hans.json game/Credits.txt game/Light.metal Assets/* "$res/"
 for src in Worlds/*.mesh.gz; do
     name=$(basename "$src" .gz)
     if [[ ! -f "$res/$name" || "$src" -nt "$res/$name" ]]; then

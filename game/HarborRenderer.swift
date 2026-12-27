@@ -87,7 +87,7 @@ final class Renderer {
     }
     init(device d:MTLDevice, assets:URL) throws {
         device=d
-        guard let q=d.makeCommandQueue() else {throw BootFailure("无法创建绘图队列。")}
+        guard let q=d.makeCommandQueue() else {throw BootFailure("Could not create the Metal command queue.")}
         queue=q
         let code=try String(contentsOf:assets.appendingPathComponent("Light.metal"),encoding:.utf8)
         let lib=try d.makeLibrary(source:code,options:nil)
@@ -123,7 +123,7 @@ final class Renderer {
             let data=try Data(contentsOf:assets.appendingPathComponent(name+".mesh"),options:.mappedIfSafe)
             let a=Int(data.withUnsafeBytes{$0.loadUnaligned(as:UInt32.self)})
             let b=Int(data.withUnsafeBytes{$0.loadUnaligned(fromByteOffset:4,as:UInt32.self)})
-            guard (!name.hasSuffix("Leaves") ? 8+32*a+b*4 : 4+20*a)==data.count else {throw BootFailure("模型文件不完整。")}
+            guard (!name.hasSuffix("Leaves") ? 8+32*a+b*4 : 4+20*a)==data.count else {throw BootFailure("The model file is incomplete.")}
             let m=data.withUnsafeBytes{d.makeBuffer(bytes:$0.baseAddress!,length:data.count,options:.storageModeShared)}!
             m.label=name;return(m,a,b)
         }

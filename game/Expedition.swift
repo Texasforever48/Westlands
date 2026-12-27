@@ -7,27 +7,26 @@ struct Road {
     let number:Int
     let country:String
     let name:String
-    let subtitle:String
     let detail:String
     let ambient:Region
-    init(_ number:Int,_ country:String,_ name:String,_ subtitle:String,_ detail:String,_ ambient:Region){
+    init(_ number:Int,_ country:String,_ name:String,_ detail:String,_ ambient:Region){
         self.number=number;self.country=country;self.name=name
-        self.subtitle=subtitle;self.detail=detail;self.ambient=ambient
+        self.detail=detail;self.ambient=ambient
     }
-    static let itineraries=["西境与山口","林地与洛汗","刚铎与魔多"]
+    static let itineraries=["The Western Road","Woods and Plains","Gondor and Mordor"]
     static let stops=[
-        Road(13,"夏尔","霍比屯","Hobbiton","穿过蔷薇花篱，沿石板路走到绿圆门前。",.valley),
-        Road(14,"布理乡","布理镇","Bree","街上还停着一辆木车，旅店楼上已经点灯了。",.valley),
-        Road(15,"风云丘陵","风云顶","Weathertop","断墙间还立着一道石拱，透过去能看见远山。",.tower),
-        Road(16,"迷雾山脉","莫瑞亚西门","The Doors of Durin","湖水漫到石壁下。两棵老树之间，银线勾出了门。",.tower),
-        Road(17,"洛丝萝林","卡拉斯加拉松","Caras Galadhon","金叶深处，一座吊桥从这棵树通向另一棵树。",.valley),
-        Road(18,"法贡森林","法贡林深处","Fangorn Forest","树根扎进两岸的石缝里，溪水从苔石间绕过。",.valley),
-        Road(19,"洛汗","伊多拉斯","Edoras","金殿的屋脊上，一对木雕马首各望一方。",.tower),
-        Road(20,"洛汗","圣盔谷","Helm’s Deep","长墙横过谷底，在岩壁边和石堡接在一起。",.tower),
-        Road(21,"刚铎","米那斯提力斯","Minas Tirith","顺着石脊向上数，到了第七层才是白塔。",.tower),
-        Road(22,"安都因河","奥斯吉力亚斯","Osgiliath","河水从断桥下穿过，两岸都能看见旧都的残墙。",.havens),
-        Road(23,"黯影山脉","米那斯魔窟","Minas Morgul","入夜后，山口那座塔亮起了青绿色的冷光。",.tower),
-        Road(24,"魔多","末日火山","Mount Doom","一阵风把黑烟吹向山背，露出火红的山口。",.tower)
+        Road(13,"The Shire","Hobbiton","Beyond the rose hedge, a flagstone path leads to a round green door.",.valley),
+        Road(14,"Bree-land","Bree","A cart stands in the lane. A light comes on above the inn.",.valley),
+        Road(15,"The Weather Hills","Weathertop","One arch still stands, framing the hills beyond the ruin.",.tower),
+        Road(16,"The Misty Mountains","The Doors of Durin","Silver lines trace a door between two old trees at the water’s edge.",.tower),
+        Road(17,"Lothlórien","Caras Galadhon","A narrow bridge runs from tree to tree among the golden leaves.",.valley),
+        Road(18,"Fangorn","Fangorn Forest","The stream threads its way between roots and mossy stones.",.valley),
+        Road(19,"Rohan","Edoras","Two carved horses look out from opposite ends of the Golden Hall.",.tower),
+        Road(20,"Rohan","Helm’s Deep","The wall crosses the valley floor to meet the keep below the cliff.",.tower),
+        Road(21,"Gondor","Minas Tirith","Follow the ridge past seven walls to the foot of the White Tower.",.tower),
+        Road(22,"The Anduin","Osgiliath","The river passes under a broken bridge. Ruins line both banks.",.havens),
+        Road(23,"The Mountains of Shadow","Minas Morgul","At dusk the tower in the pass takes on a cold green light.",.tower),
+        Road(24,"Mordor","Mount Doom","A gust tears the smoke away. The rim of the crater glows red.",.tower)
     ]
     struct Camera:Decodable {
         let eye:[Float],focus:[Float],slide:[Float]
@@ -42,8 +41,8 @@ struct Road {
         try stops.map{ entry in
             let url=root.appendingPathComponent("Road\(entry.number).json")
             let cam=try JSONDecoder().decode(Camera.self,from:Data(contentsOf:url))
-            guard cam.valid else{throw BootFailure("取景数据有误 · "+entry.name)}
-            return Vista(nil,entry.name,entry.subtitle,entry.detail,cam.vector(cam.eye),cam.vector(cam.focus),cam.lens,cam.light,cam.vector(cam.slide),entry,cam.sea)
+            guard cam.valid else{throw BootFailure("Invalid camera data · "+entry.name)}
+            return Vista(nil,entry.name,entry.detail,cam.vector(cam.eye),cam.vector(cam.focus),cam.lens,cam.light,cam.vector(cam.slide),entry,cam.sea)
         }
     }
 }

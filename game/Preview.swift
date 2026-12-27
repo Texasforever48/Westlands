@@ -22,7 +22,7 @@ func capture(_ rt:Renderer, _ frame:Frame, _ output:URL, _ overlay:((CGSize)->Vo
     }
     let dest=CGImageDestinationCreateWithURL(output as CFURL,"public.png" as CFString,1,nil)!
     CGImageDestinationAddImage(dest,ctx.makeImage()!,nil)
-    guard CGImageDestinationFinalize(dest) else {throw BootFailure("无法保存截图")}
+    guard CGImageDestinationFinalize(dest) else {throw BootFailure("Could not save the photograph.")}
     print(output.lastPathComponent,Int((cmd.gpuEndTime-cmd.gpuStartTime)*1000),"ms")
 }
 #if TEST_METAL
@@ -31,7 +31,7 @@ struct PreviewRunner {
  static func main(){
  do{
   let game=Journey()
-  guard let d=MTLCreateSystemDefaultDevice() else {throw BootFailure("未找到 Metal")}
+  guard let d=MTLCreateSystemDefaultDevice() else {throw BootFailure("Metal is unavailable.")}
   let base=URL(fileURLWithPath:FileManager.default.currentDirectoryPath).appendingPathComponent("build")
   let rt=try Renderer(device:d,assets:base.appendingPathComponent("Assets"))
   print(d.name,rt.indexCount/3,rt.leafCount)

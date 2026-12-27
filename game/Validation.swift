@@ -13,6 +13,28 @@ func validationFrames(_ rt:Renderer,_ folder:URL)throws{
             try capture(rt,f,url){bounds in Pen(game,bounds).draw(f,captured:false)}
         }else{try capture(rt,f,url)}
     }
+    func requireTranslation(_ source: String) throws {
+        if Language.chinese.text(source) == source {
+            throw BootFailure("Missing translation for " + source)
+        }
+    }
+    for source in game.rows + skies + Road.itineraries { try requireTranslation(source) }
+    for vista in Vista.all {
+        for source in [vista.country,vista.title,vista.note] { try requireTranslation(source) }
+    }
+    let journey=Game()
+    for site in Region.allCases {
+        journey.travel(site)
+        for source in [site.story,site.origin,site.endTitle,site.replay,site.chapterNote] {
+            try requireTranslation(source)
+        }
+        for stage in 0..<4 {
+            journey.walk.stage=stage
+            try requireTranslation(journey.walk.objective)
+            try requireTranslation(journey.walk.actionName)
+        }
+    }
+    print("Both atlas volumes and all journey objectives have translations")
     let trip=Game(TestSlot())
     for i in Vista.all.indices{
         let v=VistaTour(trip,start:i)
@@ -52,6 +74,11 @@ func validationFrames(_ rt:Renderer,_ folder:URL)throws{
         }
         let f=trip.frame(width:w,height:h)
         try capture(rt,f,folder.appendingPathComponent(name+".png")){ Pen(trip,$0).draw(f,captured:false) }
+        if name=="Index" || name=="RoadIndex" {
+            trip.changeLanguage()
+            try capture(rt,f,folder.appendingPathComponent("Chinese"+name+".png")){ Pen(trip,$0).draw(f,captured:false) }
+            trip.changeLanguage()
+        }
     }
     trip.keyDown(126);trip.keyDown(36);trip.tick(1)
     guard !vt.reading && vt.index==6 else{throw BootFailure("Index did not jump")}
@@ -88,10 +115,26 @@ func validationFrames(_ rt:Renderer,_ folder:URL)throws{
     print("24 views, two volumes, shortcuts, automatic viewing and return validated")
     try shot("Arrival")
     try shot("West",false,2560,1440)
+    guard game.english && Language.chinese.text("Language") != "Language" else{throw BootFailure("Language resources")}
     game.keyDown(53);try shot("Pause")
+    game.menuRow=4
+    game.keyDown(124)
+    guard !game.english && !Game(memory).english else{throw BootFailure("Chinese preference")}
+    try shot("ChinesePause")
+    game.keyDown(48);try shot("ChineseGuide");game.keyDown(53)
+    let progress=memory.data(forKey:game.saveKey)
+    game.keyDown(48);game.keyDown(123)
+    guard game.guide && game.english else{throw BootFailure("Guide language change")}
+    game.keyDown(124);game.keyDown(53)
+    guard !game.english && progress==memory.data(forKey:game.saveKey) else{throw BootFailure("Language changed travel state")}
+    game.keyDown(5);try shot("ChineseMap");game.keyDown(53)
+    game.menuRow=4;game.keyDown(123)
+    guard game.english && Game(memory).english else{throw BootFailure("English preference")}
+    try shot("Language",true,790,495)
+    print("English and Chinese preferences validated")
     game.keyDown(48);try shot("Guide");game.keyDown(53)
     guard !game.guide && game.paused else{throw BootFailure("Guide dismissal")}
-    game.choose(5);try shot("Restart",true,940,612);game.keyDown(53)
+    game.choose(6);try shot("Restart",true,940,612);game.keyDown(53)
     game.keyDown(5);try shot("WestChart",true,1800,1080)
     game.keyDown(123);try shot("TowerChart",true,1440,810)
     game.keyDown(123);try shot("SmallChart",true,790,495)
@@ -164,9 +207,9 @@ func validationFrames(_ rt:Renderer,_ folder:URL)throws{
     game.keyDown(8);game.weather=4;try shot("Stars",false,1920,1080)
     game.weather=2;try shot("Mist",false)
     game.weather=3;try shot("Rain",false)
-    game.keyDown(53);game.choose(5);game.choose(0)
+    game.keyDown(53);game.choose(6);game.choose(0)
     guard game.walk.stage==4,game.paused else{throw BootFailure("Reset cancel failed")}
-    game.choose(5);game.choose(1)
+    game.choose(6);game.choose(1)
     guard game.walk.stage==0,!game.paused else{throw BootFailure("Reset failed")}
     game.keyDown(19);game.tick(1.0);game.msgTime=0
     try shot("Valley",false,2400,1440);game.keyDown(53);try shot("ValleyPause",true,1280,800);game.keyDown(53)

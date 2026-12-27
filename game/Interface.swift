@@ -11,18 +11,18 @@ let dimGold = pigment(0xbda777), forest = pigment(0x102b29), umber = pigment(0x3
 let cinnabar = pigment(0x892e1c)
 enum Letter {
     case title, text, caps, key, italic, arrow, initial
-    func font(_ size: CGFloat) -> NSFont {
+    func font(_ size: CGFloat, english: Bool) -> NSFont {
         let name:String
         switch self {
-        case .title: name="SongtiSC-Bold"
-        case .initial: name="SongtiSC-Black"
-        case .text: name="SongtiSC-Regular"
+        case .title: name=english ? "Baskerville-SemiBold" : "SongtiSC-Bold"
+        case .initial: name=english ? "HoeflerText-Regular" : "SongtiSC-Black"
+        case .text: name=english ? "Baskerville" : "SongtiSC-Regular"
         case .caps: name="Baskerville-SemiBold"
         case .key: name="HoeflerText-Regular"
         case .italic: name="Baskerville-Italic"
         case .arrow: return .systemFont(ofSize:size,weight:.regular)
         }
-        return NSFont(name:name,size:size) ?? NSFont(name:"STSong",size:size) ?? NSFont.systemFont(ofSize:size)
+        return NSFont(name:name,size:size) ?? NSFont(name:english ? "Palatino-Roman" : "STSong",size:size) ?? NSFont.systemFont(ofSize:size)
     }
 }
 
@@ -54,17 +54,37 @@ struct Pen {
         body()
         ctx.restoreGState()
     }
-    func write(_ text:String,_ x:CGFloat,_ y:CGFloat,_ sz:CGFloat,_ col:Color=ivory,_ align:CGFloat=0.5,_ track:CGFloat=0,_ face:Letter = .text, shadow:Bool=false) {
-        let f=face.font(sz)
-        var attrs:[NSAttributedString.Key:Any]=[.font:f,.foregroundColor:col,.kern:track,.ligature:0]
+    @discardableResult
+    func write(_ text:String,_ x:CGFloat,_ y:CGFloat,_ sz:CGFloat,_ col:Color=ivory,_ align:CGFloat=0.5,_ track:CGFloat=0,_ face:Letter = .text, shadow:Bool=false, limit:CGFloat?=nil) -> CGFloat {
+        let f=face.font(sz, english:game.english)
+        // Tighten the mixed-case book faces. Keep the spaced Roman capitals.
+        let spacing:CGFloat
+        switch face {
+        case .initial: spacing=0.038
+        case .text: spacing=0.006
+        case .title: spacing=0.018
+        default: spacing=1
+        }
+        let track=game.english ? min(track,sz*spacing) : track
+        var attrs:[NSAttributedString.Key:Any]=[.font:f,.foregroundColor:col,.kern:track,.ligature:1]
         if shadow {
             let shade=NSShadow();shade.shadowColor=pigment(0x0c130e,0.98)
             shade.shadowBlurRadius=3.6;shade.shadowOffset=NSSize(width:0,height:-1)
             attrs[.shadow]=shade
         }
-        let s=text as NSString
-        let m=s.size(withAttributes:attrs)
-        s.draw(at:NSPoint(x:x-align*(m.width-track),y:y-m.height*0.5),withAttributes:attrs)
+        let s=game.language.text(text) as NSString
+        var m=s.size(withAttributes:attrs)
+        var kern=track
+        if let limit=limit, m.width>limit {
+            let scale=limit/m.width
+            attrs[.font]=face.font(sz*scale, english:game.english)
+            kern*=scale
+            attrs[.kern]=kern
+            m=s.size(withAttributes:attrs)
+        }
+        let width=max(0,m.width-kern)
+        s.draw(at:NSPoint(x:x-align*width,y:y-m.height*0.5),withAttributes:attrs)
+        return width
     }
     func fill(_ r:NSRect,_ c:Color) {
         ctx.setFillColor(c.cgColor);ctx.fill(r)

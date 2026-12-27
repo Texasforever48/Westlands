@@ -3,9 +3,9 @@ import AppKit
 extension Region {
     var leafNumber:String { ["I","II","III"][rawValue] }
     var chapterNote:String {
-        ["白船静候在弯堤尽头。","翻开星书，等群山入夜。","黑塔深处，群星隐入晶球。"][rawValue]
+        ["The White Ship waits at the quay.","Read until the stars come out.","Stars stir in the depths of the stone."][rawValue]
     }
-    var captionInk:String { ["Mithlond","Rivendell","Orthanc"][rawValue] }
+    var captionInk:String { ["Mithlond","Imladris","Isengard"][rawValue] }
 }
 
 extension Pen {
@@ -97,8 +97,8 @@ extension Pen {
         }
         let p=leafPoint(437,106)
         place(p.x,p.y,s){
-            write("中洲西境",0,10,39,umber,0.5,10,.initial)
-            write("THE WESTLANDS",0,-27,14,sepia,0.5,3.1,.caps)
+            write("The Westlands",0,10,36,umber,0.5,10,.initial,limit:206)
+            write(game.english ? "MIDDLE-EARTH":"THE WESTLANDS",0,-27,14,sepia,0.5,3.1,.caps)
             for d:CGFloat in [1,-1]{
                 rule(d*119,10,d*158,10,sepia,0.96)
                 spark(d*115,10,6,cinnabar,0.83)
@@ -129,18 +129,18 @@ extension Pen {
         }
         vistaLink(true)
         let mid=returnArea
-        write("Esc  返回",mid.midX,mid.midY,18*s,umber,0.5,1,.title)
+        write("Esc  Back",mid.midX,mid.midY,18*s,umber,0.5,1,.title)
     }
     func legend(_ r:Region,_ chosen:Bool){
         let s=mapScale, p=pin(r)
         place(p.x,p.y,s){
             let col=chosen ? cinnabar:umber
-            let x:CGFloat = CGFloat(r.title.count)*15+19
+
             let font:CGFloat=chosen ? 30:26
             let y:CGFloat = -85
             ctx.saveGState()
             ctx.setShadow(offset:.zero,blur:3.0*s,color:pigment(0xffefcf,0.99).cgColor)
-            write(r.title,0,y,font,col,0.5,3.5,.initial)
+            let x=write(r.title,0,y,font,col,0.5,3.5,.initial,limit:210)/2+17
             write(r.captionInk,0,y-27,18,col,0.5,0.9,.italic)
             ctx.restoreGState()
             if chosen{
@@ -187,7 +187,7 @@ extension Pen {
         let stage=game.cleared(site)
         for r in Region.allCases {legend(r,r==site)}
         place(spine/2,h/2,bindingScale){
-            write("行旅手札",0,343,19,gilt,0.5,6,.title)
+            write("The Traveller’s Journal",0,343,19,gilt,0.5,6,.title)
             place(0,165){
                 ctx.saveGState()
                 lancet(126,132).addClip()
@@ -205,15 +205,15 @@ extension Pen {
                 spark(0,143,14,ivory,0.62)
             }
             blossom(0,23,258)
-            write(site.title,0,-30,42,ivory,0.5,7,.initial)
-            write(site.caption,0,-73,15,gilt,0.5,4.65,.caps)
-            write(site.chapterNote,0,-121,18.6,vellum,0.5,0.5,.text)
-            write(site.story,0,-178,20,gilt,0.5,4,.title)
+            write(site.title,0,-30,42,ivory,0.5,7,.initial,limit:362)
+            write(game.english ? site.captionInk.uppercased() : site.caption,0,-73,15,gilt,0.5,4.65,.caps)
+            write(site.chapterNote,0,-121,19,vellum,0.5,0.5,.text,limit:343)
+            write(site.story,0,-178,20,gilt,0.5,4,.title,limit:330)
             milestones(0,-212,stage)
-            let label=site==game.region ? "继续旅程" : stage>0 ? "故地重游":"前往此地"
+            let label=site==game.region ? "Continue" : stage>0 ? "Return":"Travel"
             for d:CGFloat in [-1,1]{penStroke(76*d,-280,65*d,gilt)}
             write(label,0,-280,23,ivory,0.5,4,.title)
-            write("←  →  择地      ↵  确认",0,-346,15.8,gilt,0.5,0.54,.title)
+            write("←  →  Choose      ↵  Travel",0,-346,15.8,gilt,0.5,0.54,.title)
         }
     }
     func milestones(_ x:CGFloat,_ y:CGFloat,_ stage:Int){

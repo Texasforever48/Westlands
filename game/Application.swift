@@ -136,8 +136,9 @@ final class GameView: MTKView, MTKViewDelegate {
             if pen.guideArea.contains(p) && !game.confirm {game.guide.toggle()}
             else if p.x>pen.spine && p.x<pen.spine+166*pen.scribe && pen.guideArea.minY...pen.guideArea.maxY ~= p.y {game.keyDown(53)}
             else if let i=pen.menuAt(p) {
-                let back = p.x<pen.spine/2+52*pen.bindingScale
-                game.choose(i,(1...3).contains(i) && back && p.x>pen.spine/2 ? -1:1)
+                game.menuRow=i
+                let back = p.x<pen.spine/2+pen.valueX*pen.bindingScale
+                game.choose(i,game.adjustable(i) && back && p.x>pen.spine/2 ? -1:1)
             }
             renderStateChanged=true;hud.needsDisplay=true
         }else{captureMouse()}
@@ -188,7 +189,7 @@ final class GameView: MTKView, MTKViewDelegate {
         photoRequested=false
         let fm=FileManager.default
         guard let library=fm.urls(for:.picturesDirectory,in:.userDomainMask).first else{return}
-        let album=library.appendingPathComponent("灰港",isDirectory:true)
+        let album=library.appendingPathComponent("Westlands",isDirectory:true)
         do{
             try fm.createDirectory(at:album,withIntermediateDirectories:true)
             let date=DateFormatter();date.dateFormat="yyyyMMdd-HHmmss-SSS"
@@ -198,9 +199,9 @@ final class GameView: MTKView, MTKViewDelegate {
             var photo=game.frame(width:w,height:h)
             photo.voyage.w=0
             try capture(rt,photo,path)
-            if let v=game.tour {v.message("照片已存入「图片 / 灰港」")}else{game.toast("照片已存入「图片 / 灰港」")}
+            if let v=game.tour {v.message("Photo saved in Pictures / Westlands")}else{game.toast("Photo saved in Pictures / Westlands")}
         }catch{
-            let note="无法保存，请检查图片文件夹的写入权限"
+            let note="Check write access to your Pictures folder."
             if let v=game.tour{v.message(note)}else{game.toast(note)}
         }
         lastDraw=0
@@ -250,41 +251,48 @@ final class Delegate:NSObject,NSApplicationDelegate,NSWindowDelegate {
     var window:NSWindow!
     var scene:GameView?
     let smoke=CommandLine.arguments.contains("--smoke")
-    func appMenu(){
+    func appMenu(_ language:Language){
+        window.title=language.text("Westlands")
         let bar=NSMenu()
-        let item=NSMenuItem();let sub=NSMenu(title:"中洲行旅")
+        let item=NSMenuItem();let sub=NSMenu(title:language.text("Westlands"))
         bar.addItem(item);item.submenu=sub
-        sub.addItem(withTitle:"关于中洲行旅",action:#selector(NSApplication.orderFrontStandardAboutPanel(_:)),keyEquivalent:"")
+        sub.addItem(withTitle:language.text("About Westlands"),action:#selector(NSApplication.orderFrontStandardAboutPanel(_:)),keyEquivalent:"")
         sub.addItem(.separator())
-        sub.addItem(withTitle:"隐藏中洲行旅",action:#selector(NSApplication.hide(_:)),keyEquivalent:"h")
-        sub.addItem(withTitle:"退出中洲行旅",action:#selector(NSApplication.terminate(_:)),keyEquivalent:"q")
-        let wi=NSMenuItem();let wm=NSMenu(title:"窗口");bar.addItem(wi);wi.submenu=wm
-        wm.addItem(withTitle:"最小化",action:#selector(NSWindow.performMiniaturize(_:)),keyEquivalent:"m")
-        wm.addItem(withTitle:"切换全屏",action:#selector(NSWindow.toggleFullScreen(_:)),keyEquivalent:"f").keyEquivalentModifierMask=[.command,.control]
-        wm.addItem(withTitle:"关闭窗口",action:#selector(NSWindow.performClose(_:)),keyEquivalent:"w")
+        sub.addItem(withTitle:language.text("Hide Westlands"),action:#selector(NSApplication.hide(_:)),keyEquivalent:"h")
+        sub.addItem(withTitle:language.text("Quit Westlands"),action:#selector(NSApplication.terminate(_:)),keyEquivalent:"q")
+        let wi=NSMenuItem();let wm=NSMenu(title:language.text("Window"));bar.addItem(wi);wi.submenu=wm
+        wm.addItem(withTitle:language.text("Minimise"),action:#selector(NSWindow.performMiniaturize(_:)),keyEquivalent:"m")
+        wm.addItem(withTitle:language.text("Full Screen"),action:#selector(NSWindow.toggleFullScreen(_:)),keyEquivalent:"f").keyEquivalentModifierMask=[.command,.control]
+        wm.addItem(withTitle:language.text("Close Window"),action:#selector(NSWindow.performClose(_:)),keyEquivalent:"w")
         NSApp.windowsMenu=wm;NSApp.mainMenu=bar
     }
     func applicationDidFinishLaunching(_ notification:Notification) {
         do{
-            guard let d=MTLCreateSystemDefaultDevice(),let assets=Bundle.main.resourceURL else {throw BootFailure("找不到可用的 Metal 设备。")}
+            guard let d=MTLCreateSystemDefaultDevice(),let assets=Bundle.main.resourceURL else {throw BootFailure("No Metal device is available.")}
             let rt=try Renderer(device:d,assets:assets)
             if let k=CommandLine.arguments.firstIndex(of:"--frames"),CommandLine.arguments.indices.contains(k+1){
                 try validationFrames(rt,URL(fileURLWithPath:CommandLine.arguments[k+1]))
                 exit(0)
             }
-            if !smoke{appMenu()}
+
             let area=NSScreen.main?.visibleFrame ?? NSRect(x:0,y:0,width:1440,height:900)
             let w=floor(min(1620,area.width*0.91,area.height*1.438))
             let rect=NSRect(x:0,y:0,width:w,height:floor(w*0.615))
             let win=NSWindow(contentRect:rect,styleMask:[.titled,.closable,.miniaturizable,.resizable],backing:.buffered,defer:false)
             window=win
             win.isReleasedWhenClosed=false
-            win.title="中洲行旅";win.appearance=NSAppearance(named:.darkAqua)
+            win.title="Westlands";win.appearance=NSAppearance(named:.darkAqua)
             win.backgroundColor=NSColor(srgbRed:0.04,green:0.075,blue:0.092,alpha:1)
             win.collectionBehavior=[.fullScreenPrimary]
             win.contentMinSize=NSSize(width:790,height:495)
             win.acceptsMouseMovedEvents=true;win.delegate=self
             let v=GameView(frame:rect,renderer:rt,testing:smoke);scene=v
+            if !smoke {appMenu(v.game.language)}
+            v.game.onLanguage={ [weak self] language in
+                guard let self=self else{return}
+                if self.smoke {self.window.title=language.text("Westlands")}
+                else {self.appMenu(language)}
+            }
             win.contentView=v;win.center();win.makeFirstResponder(v)
             if smoke {win.alphaValue=0.01;win.orderBack(nil)}
             else {win.makeKeyAndOrderFront(nil);NSApp.activate(ignoringOtherApps:true)}
@@ -292,7 +300,8 @@ final class Delegate:NSObject,NSApplicationDelegate,NSWindowDelegate {
             if smoke{self.checkWindow(v)}
         }catch{
             if smoke || CommandLine.arguments.contains("--frames"){ print(error.localizedDescription);exit(1) }
-            let box=NSAlert();box.messageText="中洲行旅未能启动";box.informativeText=error.localizedDescription
+            let box=NSAlert();let language=Language.read(.standard)
+            box.messageText=language.text("Westlands could not start");box.informativeText=language.text(error.localizedDescription)
             box.runModal();NSApp.terminate(nil)
         }
     }
@@ -386,13 +395,20 @@ extension GameView {
         game.keyDown(53)
         for i in 0..<8 {stepInMenu(deltaX:0,deltaY:-5,time:now+0.9+Double(i)*0.013,trackpad:true,began:i==0)}
         guard game.menuRow==1 else{return false}
-        for (step,i) in [2,3,1,6].enumerated() {
+        for (step,i) in [2,3,1,7].enumerated() {
             let r=menu.menuRect(i)
             mouse(NSPoint(x:r.midX,y:r.midY),false)
             paint(1.2+Double(step)*0.014)
             guard game.menuRow==i else{return false}
         }
-        let go=menu.menuRect(6)
+        let option=menu.menuRect(4)
+        mouse(NSPoint(x:option.midX,y:option.midY),true)
+        paint(1.34,true)
+        guard !game.english && game.menuRow==4 && win.title==game.language.text("Westlands") else{return false}
+        mouse(NSPoint(x:option.midX,y:option.midY),true)
+        paint(1.38,true)
+        guard game.english && win.title=="Westlands" else{return false}
+        let go=menu.menuRect(7)
         mouse(NSPoint(x:go.midX,y:go.midY),true)
         paint(1.61);paint(2.05)
         guard game.mapOpen && game.paused && game.card==key.rawValue else{return false}
@@ -404,7 +420,7 @@ extension GameView {
         paint(2.48,true)
         guard game.card==2 && !leaf.moving else{return false}
         game.keyDown(53);paint(2.9,true)
-        guard !game.mapOpen && game.paused && game.menuRow==6 else{return false}
+        guard !game.mapOpen && game.paused && game.menuRow==7 else{return false}
         game.keyDown(5);paint(3.1)
         mouse(place,true);paint(3.25);paint(3.65)
         guard game.region == .valley && !game.paused && !leaf.visible && !leaf.moving && leaf.root.opacity==0 else{return false}

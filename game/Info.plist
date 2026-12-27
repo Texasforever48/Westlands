@@ -1,20 +1,20 @@
 <?xml version="1.0" encoding="UTF-8"?>
 <!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">
 <plist version="1.0"><dict>
-<key>CFBundleName</key><string>中洲行旅</string>
-<key>CFBundleDisplayName</key><string>中洲行旅</string>
+<key>CFBundleName</key><string>Westlands</string>
+<key>CFBundleDisplayName</key><string>Westlands</string>
 <key>CFBundleExecutable</key><string>Mithlond</string>
 <key>CFBundleIdentifier</key><string>local.mithlond.Westward</string>
 <key>CFBundleIconFile</key><string>AppIcon.icns</string>
 <key>CFBundleInfoDictionaryVersion</key><string>6.0</string>
-<key>CFBundleVersion</key><string>5</string>
-<key>CFBundleShortVersionString</key><string>2.3</string>
+<key>CFBundleVersion</key><string>6</string>
+<key>CFBundleShortVersionString</key><string>2.4</string>
 <key>CFBundlePackageType</key><string>APPL</string>
-<key>CFBundleDevelopmentRegion</key><string>zh_CN</string>
+<key>CFBundleDevelopmentRegion</key><string>en</string>
 <key>LSMinimumSystemVersion</key><string>14.0</string>
 <key>LSApplicationCategoryType</key><string>public.app-category.adventure-games</string>
 <key>NSHighResolutionCapable</key><true/>
 <key>NSSupportsAutomaticGraphicsSwitching</key><true/>
 <key>NSPrincipalClass</key><string>NSApplication</string>
-<key>NSPicturesFolderUsageDescription</key><string>按 P 拍照时，将无界面的游戏截图保存到“图片”里的“灰港”文件夹。</string>
+<key>NSPicturesFolderUsageDescription</key><string>Press P to save a photograph without the interface in Pictures/Westlands.</string>
 </dict></plist>

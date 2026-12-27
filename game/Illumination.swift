@@ -10,6 +10,7 @@ final class Illumination {
     private(set) var visible=false
     private(set) var moving=false
     private var page=0
+    private var language: Language?
     private var state=""
     private var canvas=CGSize.zero
     private var density:CGFloat=0
@@ -77,7 +78,8 @@ final class Illumination {
         let p=Pen(game,bounds)
         let next=game.mapOpen ? 2:game.guide ? 3:1
         let nextState="\(next),\(game.region.rawValue),\(game.menuRow),\(game.card),\(game.weather),\(game.mute),\(game.sensitivity),\(game.confirm)"
-        let turning=page != next
+        let turning=page != next || language != game.language
+        language=game.language
         if opening || turning || newSize {
             if turning && !opening && !game.mute {rustle(now)}
             canvas=bounds;density=scale
@@ -87,9 +89,9 @@ final class Illumination {
                 l.bounds=root.bounds;l.anchorPoint = .zero;l.contentsScale=scale
             }
             let s=p.bindingScale
-            nib.bounds=NSRect(x:0,y:0,width:350*s,height:28*s)
+            nib.bounds=NSRect(x:0,y:0,width:384*s,height:28*s)
             nib.contentsScale=scale
-            nib.contents=impression(nib.bounds.size,scale){p.place(175*s,14*s,s){p.pauseFocus(0)}}
+            nib.contents=impression(nib.bounds.size,scale){p.place(192*s,14*s,s){p.pauseFocus(0)}}
             oldPaper.contents=opening || newSize ? nil:paper.contents
             paper.contents=impression(bounds,scale){p.pageBase()}
             turn=opening || newSize ? now-1:now

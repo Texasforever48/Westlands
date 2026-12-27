@@ -35,25 +35,25 @@ final class Journey {
     }
 
     var objective: String {
-        if region == .tower {return ["唤醒石道左边的星印","寻找长阶右下方的星印","登上长阶，唤醒门内左侧的星印","走入塔心，触碰真知晶球","远见已启"][stage]}
-        if region == .valley {return ["走上长桥，点亮左侧的星灯","过桥后，寻找金叶树下的灯","登上石阶，点亮厅门右侧的灯","来到藏书厅尽头，翻开暮星之书","暮星重现"][stage]}
+        if region == .tower {return ["Light the star to the left of the road","Find the star to the right of the stair","Climb the stair and light the star inside on the left","Enter the tower and touch the Seeing-stone","Far Sight"][stage]}
+        if region == .valley {return ["Light the lamp on the left of the bridge","Cross the bridge to the lamp beneath the golden tree","Climb the steps to the lamp right of the hall door","Open the book at the far end of the hall","The Evenstar Returns"][stage]}
         switch stage {
-        case 0: return "点亮露台右侧的引路灯"
-        case 1: return "沿石阶下行，点亮圆亭前的灯"
-        case 2: return "走到白石长堤尽头，点亮最后一盏灯"
-        case 3: return "沿长堤折返，走过跳板登上白船"
-        default: return "三灯已明，白船即将西渡"
+        case 0: return "Light the lamp on the right of the terrace"
+        case 1: return "Go down the steps to the lamp by the pavilion"
+        case 2: return "Light the last lamp at the end of the quay"
+        case 3: return "Double back and cross the gangplank to the White Ship"
+        default: return "The White Ship is ready to sail"
         }
     }
 
     var actionName: String {
-        if region == .tower {return ["唤醒星印","唤醒星印","唤醒星印","触碰晶球","重观远境"][stage]}
-        if region == .valley {return ["点亮桥灯","点亮树灯","点亮厅灯","翻开星书","再读星书"][stage]}
+        if region == .tower {return ["Kindle the star","Kindle the star","Kindle the star","Touch the stone","Look again"][stage]}
+        if region == .valley {return ["Light the bridge lamp","Light the tree lamp","Light the hall lamp","Open the book","Read again"][stage]}
         switch stage {
-        case 0: return "点亮露台灯"
-        case 1: return "点亮圆亭灯"
-        case 2: return "点亮堤头灯"
-        case 3: return "启程西渡"
+        case 0: return "Light the terrace lamp"
+        case 1: return "Light the pavilion lamp"
+        case 2: return "Light the quay lamp"
+        case 3: return "Sail West"
         default: return ""
         }
     }

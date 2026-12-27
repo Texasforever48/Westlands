@@ -43,7 +43,7 @@ extension Pen {
                 }
             }
             ctx.restoreGState()
-            write((waypoint ? "途经  ":"")+String(D)+" m",0,limit<1 ? -27:27,15,ivory,0.5,0.21,waypoint ? .title:.caps,shadow:true)
+            write((waypoint ? game.language.text("Via  "):"")+String(D)+" m",0,limit<1 ? -27:27,15,ivory,0.5,0.21,waypoint ? .title:.caps,shadow:true)
         }
     }
     func play(_ f:Frame,captured:Bool){
@@ -57,19 +57,19 @@ extension Pen {
             if let time=game.sailing {
                 let a=max(min(ease((time-1)/1.8),1-ease((time-5)/1.7)),min(ease((time-35.5)/1.3),1-ease((time-41)/1.25)))
                 if a>0{compose(CGFloat(a)){
-                    write(time<20 ? "西渡":"彼岸",w/2,h*0.761,43*s,ivory,0.5,16*s,.initial,shadow:true)
+                    write(time<20 ? "Into the West":"The Far Shore",w/2,h*0.761,43*s,ivory,0.5,16*s,.initial,shadow:true)
                     blossom(w/2,h*0.761-49*s,249*s)
                 }}
-                write("C  切换镜头         E  返回港口",w-edge,41*s,16*s,ivory,1,1*s,.title,shadow:true)
+                write("C  Camera         E  Return to port",w-edge,41*s,16*s,ivory,1,1*s,.title,shadow:true)
             }else if let v=game.vision {
-                let label=["真知晶球","灰港","瑞文戴尔","艾辛格"][v<2 ? 0:v<9 ? 1:v<16 ? 2:3]
-                write("远见   ·   "+label,edge,45*s,20*s,gilt,0,2*s,.title,shadow:true)
-                write("E  回到塔心",w-edge,41*s,16*s,ivory,1,1*s,.title,shadow:true)
+                let label=["The Seeing-stone","The Grey Havens","Rivendell","Isengard"][v<2 ? 0:v<9 ? 1:v<16 ? 2:3]
+                write(game.language.text("Vision   ·   ")+game.language.text(label),edge,45*s,20*s,gilt,0,2*s,.title,shadow:true)
+                write("E  Return to the tower",w-edge,41*s,16*s,ivory,1,1*s,.title,shadow:true)
             }
         }else if game.inFlight{
             shadowEdge(NSRect(x:0,y:0,width:w,height:s*151),false,0.71)
-            write("航拍   ·   "+skies[game.weather],edge,44*s,20*s,gilt,0,1.5*s,.title,shadow:true)
-            write("Q  下降      E  上升      滚轮  变焦      P  拍照      C  返回",w-edge,44*s,16*s,ivory,1,0.92*s,.title,shadow:true)
+            write(game.language.text("Flight   ·   ")+game.language.text(skies[game.weather]),edge,44*s,20*s,gilt,0,1.5*s,.title,shadow:true)
+            write("Q  Descend      E  Rise      Scroll  Zoom      P  Photo      C  Return",w-edge,44*s,16*s,ivory,1,0.92*s,.title,shadow:true)
         }else{
             let stage=game.walk.stage
             let amount=CGFloat(ease(game.promptLife))
@@ -84,16 +84,16 @@ extension Pen {
                         mark("Mark"+site.meshName,25,0,62,62)
                         ctx.restoreGState()
                         write(site.title,75,10,28,ivory,0,4.7,.initial,shadow:true)
-                        write(site.caption,76,-16,12,gilt,0,2.76,.caps,shadow:true)
+                        write(game.english ? site.captionInk.uppercased() : site.caption,76,-16,12,gilt,0,2.76,.caps,shadow:true)
                     }
                 }
             }
             point(f)
             place(edge,52*s,s){
                 if stage<4 {
-                    write(site.story,0,32,16,gilt,0,2.9,.title,shadow:true)
-                    place(141,32,0.78){milestones(0,0,stage)}
-                    write(game.walk.objective,0,0,20.7,ivory,0,0.85,.title,shadow:true)
+                    let storyWidth=write(site.story,0,32,17,gilt,0,2.9,.title,shadow:true)
+                    place(storyWidth+65,32,0.78){milestones(0,0,stage)}
+                    write(game.walk.objective,0,0,20.7,ivory,0,0.85,.title,shadow:true,limit:min(602,w/s*0.54))
                 }else{
                     write(site.endTitle,0,3,20,gilt,0,2.47,.title,shadow:true)
                 }
@@ -101,8 +101,8 @@ extension Pen {
             compose(amount){
                 let name=game.previousPrompt
                 place(w/2,0.232*h-5*s*(1-amount),s){
-                    let half=CGFloat(name.count)*10.65
-                    wash(190,0.72)
+                    let half=CGFloat(game.language.text(name).count)*(game.english ? 5.3:10.65)
+                    wash(max(190,half+114),0.72)
                     ctx.saveGState()
                     ctx.setShadow(offset:.zero,blur:4,color:Color.black.cgColor)
                     for side:CGFloat in [-1,1]{penStroke(side*(half+41),0,side*57,ivory)}
@@ -111,21 +111,21 @@ extension Pen {
                     ctx.fillEllipse(in:NSRect(x:-half-12,y:-12,width:24,height:24))
                     ctx.restoreGState()
                     write("E",-half,-1.4,20,ivory,0.5,0,.caps)
-                    write(name,29,0,20,ivory,0.5,1.3,.title,shadow:true)
+                    write(name,29,0,20,ivory,0.5,1.3,.title,shadow:true,limit:2*half)
                 }
             }
             if intro>0 || !captured {
                 compose(captured ? intro:1){
-                    write(captured ? "W A S D  行走      鼠标  环看":"W A S D  行走      点击画面环看",w-edge,80*s,15.5*s,ivory,1,0.6*s,.title,shadow:true)
+                    write(captured ? "W A S D  Walk      Mouse  Look":"W A S D  Walk      Click to look around",w-edge,80*s,15.5*s,ivory,1,0.6*s,.title,shadow:true)
                 }
             }
-            write("V  观景      B  远行      G  地图      Esc  手札",w-edge,48*s,16*s,gilt,1,0.91*s,.title,shadow:true)
+            write("V  Atlas      B  Far Afield      G  Map      Esc  Journal",w-edge,48*s,16*s,gilt,1,0.91*s,.title,shadow:true)
         }
         if game.msgTime>0 {
             let opacity=game.reduceMotion ? 1:CGFloat(min(ease(game.msgTime*2.17),ease((game.messageLife-game.msgTime)*6)))
             compose(opacity){
                 place(w/2,h-64*s,s) {
-                    wash(max(203,CGFloat(game.message.count)*15),0.61)
+                    wash(max(203,CGFloat(game.language.text(game.message).count)*(game.english ? 7:15)),0.61)
                     write(game.message,0,0,19,ivory,0.5,1.35,.title,shadow:true)
                     blossom(0,-24,154)
                 }

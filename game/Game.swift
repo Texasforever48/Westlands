@@ -5,7 +5,7 @@ private struct Memory: Codable {
     let stage:Int, x:Float, z:Float, yaw:Float, pitch:Float, weather:Int
     let muted:Bool, sensitivity:Int
 }
-let skies = ["晴昼","夕照","晨雾","细雨","星夜"]
+let skies = ["Daylight","Sunset","Mist","Rain","Starlight"]
 func ease(_ t:Float)->Float {
     let s=max(0,min(1,t))
     return s*s*(3-2*s)
@@ -28,6 +28,14 @@ final class Game {
     var activation:Float = -100
     var lastSave:Float=0
     var memory:UserDefaults?
+    private(set) var language:Language = .english
+    var onLanguage:((Language)->Void)?
+    var english:Bool {language == .english}
+    func changeLanguage(){
+        language = english ? .chinese : .english
+        memory?.set(language.rawValue,forKey:Language.preference)
+        onLanguage?(language)
+    }
     var onChime:(()->Void)?
     var onFullscreen:(()->Void)?
     var onQuit:(()->Void)?
@@ -70,6 +78,7 @@ final class Game {
     }
     init(_ memory:UserDefaults?=nil){
         self.memory=memory
+        language=Language.read(memory)
         walk.region=Region(rawValue:memory?.integer(forKey:"Westward-Region") ?? 0) ?? .havens
         walk.reset();load()
         if let data=memory?.data(forKey:"Westward-Preferences"),data.count==2{mute=data[0]>0;sensitivity=min(2,Int(data[1]))}
@@ -81,7 +90,7 @@ final class Game {
         walk.eye=P(s.x,13.85,s.z); walk.yaw=s.yaw;walk.pitch=clampedPitch(s.pitch)
         walk.stage=s.stage;weather=s.weather
         walk.tick(dt:1/60,forward:0,right:0,fast:false)
-        toast("已从上次停留处继续",duration:2.5)
+        toast("Your journey continues",duration:2.5)
     }
     func save(){
         guard let prefs=memory else {return}
@@ -124,19 +133,22 @@ final class Game {
         keys.removeAll();paused=flag;confirm=false;menuRow=0;onPause?(flag)
         if flag{save()}
     }
+    // Shared by keyboard navigation, pointer hit testing and journal lettering.
+    func adjustable(_ index:Int)->Bool { !confirm && (1...4).contains(index) }
+
     var rows:[String]{
-        if confirm{return ["保留当前进度","从头开始"]}
-        var a=["继续旅程","光景","环境声","灵敏度","切换全屏","重启旅程","展开地图","保存并退出"]
-        if vision != nil {a[5]="结束远见"}
-        else if aboard {a[5]="返回港口"}
-        else if inFlight {a[5]="结束航拍"}
+        if confirm{return ["Keep Progress","Begin Again"]}
+        var a=["Continue","Weather","Ambience","Sensitivity","Language","Full Screen","Begin Anew","Open Map","Save and Quit"]
+        if vision != nil {a[6]="Leave Vision"}
+        else if aboard {a[6]="Return to Port"}
+        else if inFlight {a[6]="End Flight"}
         return a
     }
     func changeSky(_ dir:Int){
         weather=(weather+dir+skies.count)%skies.count
         if !paused{toast(skies[weather])}
     }
-    func toggleAudio(){mute.toggle();if !paused{toast(mute ? "已静音":"已开启环境声")}}
+    func toggleAudio(){mute.toggle();if !paused{toast(mute ? "Sound off":"Sound on")}}
     func choose(_ i:Int,_ dir:Int=1) {
         if confirm{
             confirm=false;menuRow=0
@@ -148,33 +160,34 @@ final class Game {
         case 1:changeSky(dir)
         case 2:toggleAudio()
         case 3:sensitivity=(sensitivity+dir+3)%3
-        case 4:onFullscreen?()
-        case 5:
+        case 4:changeLanguage()
+        case 5:onFullscreen?()
+        case 6:
             if vision != nil {endVision();pause(false)}
             else if aboard {endSailing();pause(false)}
             else if inFlight {toggleFlight();pause(false)}
             else{guide=false;confirm=true;menuRow=0}
-        case 6:menuRow=6;openMap()
-        case 7:save();onQuit?()
+        case 7:menuRow=7;openMap()
+        case 8:save();onQuit?()
         default:break
         }
     }
     func toggleFlight(){
         if inFlight{
-            (walk.yaw,walk.pitch)=flyStart;flight=nil;fov=region.wide;toast("已回到步行位置");return
+            (walk.yaw,walk.pitch)=flyStart;flight=nil;fov=region.wide;toast("Back on foot");return
         }
         flyStart=(walk.yaw,walk.pitch)
         flight=walk.eye
-        toast("航拍视角    Q 下降    E 上升    C 返回",duration:3)
+        toast("Flight    Q  Descend    E  Rise    C  Return",duration:3)
     }
     func endSailing(){
         sailing=nil;boatCamera=0;walk.eye=P(-1.43,3.86,6.6)
         walk.yaw=0.11;walk.pitch=0.093;fov=58;keys.removeAll()
-        toast("旅程完成    ·    已回到启航前的白船",duration:3.2);save()
+        toast("Journey’s end    ·    Back aboard the White Ship",duration:3.2);save()
     }
     func endVision(){
         vision=nil;keys.removeAll();arrivalFade=0.82
-        toast("远见已启   ·   已回到塔心");save()
+        toast("The vision fades    ·    Back in Orthanc");save()
     }
     func trigger(){
         if aboard{endSailing();return}
@@ -185,19 +198,19 @@ final class Game {
                 if walk.stage==4 {
                     walk.yaw=atan2(-walk.eye.x,walk.eye.z+5.5);walk.pitch=0.129
                     vision=0;quiet=false;msgTime=0;keys.removeAll()
-                }else{toast(["","道路星印已亮","长阶星印已亮","塔心已经苏醒"][walk.stage])}
+                }else{toast(["","The first star shines beside the road","A star shines below the stair","The tower stirs"][walk.stage])}
             }else if region == .valley{
                 if walk.stage==4 {
                     weather=4;walk.yaw=atan2(-walk.eye.x,walk.eye.z+21.67);walk.pitch = -0.27
-                    toast("星书已开   ·   山谷升起繁星",duration:4.4)
-                }else{toast(["","桥上星灯已明","金叶树灯已明","藏书厅已点亮"][walk.stage])}
+                    toast("Stars appear above the valley",duration:4.4)
+                }else{toast(["","The bridge lamp is lit","Light glimmers beneath the tree","The Hall of Books is lit"][walk.stage])}
             }else if walk.stage==4{
                 sailing=0;boatCamera=0;walk.yaw=0.11;walk.pitch=0.10;fov=58
                 msgTime=0;keys.removeAll();quiet=false
-            }else {toast(["","露台灯已点亮","圆亭灯已点亮","三盏引路灯已亮"][walk.stage])}
+            }else {toast(["","The terrace lamp is lit","The pavilion lamp is lit","All three lamps are lit"][walk.stage])}
             save()
         }else {
-            toast(walk.stage==4 ? (region == .havens ? "到甲板中央可以再次启航":"返回旅程终点可以再次互动") : "再靠近一些",duration:1.4)
+            toast(walk.stage==4 ? (region == .havens ? "Stand amidships to sail again":"Return to the last stop to play it again") : "Step a little closer",duration:1.4)
         }
     }
     func keyDown(_ c:UInt16){
@@ -218,7 +231,7 @@ final class Game {
         }
         if c==53 {
             if guide{guide=false}
-            else if confirm {confirm=false;menuRow=5}
+            else if confirm {confirm=false;menuRow=6}
             else {pause(!paused)}
             return
         }
@@ -227,8 +240,8 @@ final class Game {
             switch c{
             case 126,13: menuRow=(menuRow+rows.count-1)%rows.count
             case 125,1: menuRow=(menuRow+1)%rows.count
-            case 123,0: if !confirm && (1...3).contains(menuRow){choose(menuRow,-1)}
-            case 124,2: if !confirm && (1...3).contains(menuRow){choose(menuRow)}
+            case 123,0: if adjustable(menuRow){choose(menuRow,-1)}
+            case 124,2: if adjustable(menuRow){choose(menuRow)}
             case 36,76,49,14: choose(menuRow)
             case 3:onFullscreen?()
             default:break
@@ -260,7 +273,7 @@ final class Game {
         case 15:
             if !aboard && !inFlight{
                 let s=walk.stage
-                walk.reset();walk.stage=s;fov=region.wide;toast("已回到"+region.origin)
+                walk.reset();walk.stage=s;fov=region.wide;toast(region.origin)
             }
         default:break
         }
