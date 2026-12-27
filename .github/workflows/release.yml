@@ -1,0 +1,89 @@
+name: Publish Westlands
+
+on:
+  push:
+    branches: [main]
+    paths: [release/version.txt]
+  workflow_dispatch:
+
+permissions: {}
+concurrency:
+  group: westlands-publication
+  cancel-in-progress: false
+
+jobs:
+  game:
+    name: Build and release for Apple silicon
+    if: github.repository == 'Texasforever48/Westlands' && github.ref == 'refs/heads/main'
+    runs-on: macos-15
+    timeout-minutes: 25
+    permissions:
+      contents: write
+    outputs:
+      version: ${{ steps.edition.outputs.version }}
+    steps:
+      - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683 # v4.2.2
+        with:
+          persist-credentials: false
+      - name: Read the edition number
+        id: edition
+        run: |
+          version=$(cat release/version.txt)
+          [[ "$version" =~ ^[0-9]+\.[0-9]+\.[0-9]+$ ]]
+          echo "version=$version" >> "$GITHUB_OUTPUT"
+      - name: Compile and check the unpacked archives
+        run: bash release/pack.sh
+      - name: Publish this commit and its four files
+        env:
+          GH_TOKEN: ${{ github.token }}
+          VERSION: ${{ steps.edition.outputs.version }}
+        run: |
+          set -euo pipefail
+          tag="v$VERSION"
+          if gh release view "$tag" --repo "$GITHUB_REPOSITORY" >/dev/null 2>&1; then
+            # Rerunning a completed job must never replace an existing build.
+            target=$(gh api "repos/$GITHUB_REPOSITORY/commits/$tag" --jq .sha)
+            [[ "$target" == "$GITHUB_SHA" ]]
+          else
+            # Leave an unrelated tag alone, even if it has no release yet.
+            existing=$(git ls-remote --tags origin "refs/tags/$tag")
+            [[ -z "$existing" ]]
+            gh release create "$tag" --target "$GITHUB_SHA" --repo "$GITHUB_REPOSITORY" \
+              --title "Westlands $VERSION · The Harbour Lights" --notes-file release/notes.md \
+              "dist/release/Westlands-$VERSION-macOS-arm64.zip" \
+              "dist/release/Westlands-Atlas-$VERSION.pdf" \
+              "dist/release/Westlands-Atlas-$VERSION.zip" dist/release/SHA256SUMS.txt
+          fi
+          gh release view "$tag" --repo "$GITHUB_REPOSITORY" --json assets,isDraft,url > .build/release.json
+          python3 - <<'PY'
+          import json, os
+          result = json.load(open('.build/release.json'))
+          assert not result['isDraft']
+          files = {a['name']: a for a in result['assets']}
+          v = os.environ['VERSION']
+          for name in (f'Westlands-{v}-macOS-arm64.zip', f'Westlands-Atlas-{v}.pdf',
+                       f'Westlands-Atlas-{v}.zip', 'SHA256SUMS.txt'):
+              f = files[name]
+              assert f['size'] > 0 and f['state'] == 'uploaded', name
+              print(name, f['size'])
+          print(result['url'])
+          PY
+
+  atlas:
+    name: Publish the atlas to GitHub Packages
+    needs: game
+    runs-on: ubuntu-latest
+    timeout-minutes: 12
+    permissions:
+      contents: read
+      packages: write
+    steps:
+      - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683 # v4.2.2
+        with:
+          persist-credentials: false
+          sparse-checkout: release
+      - name: Deploy and compare the registry download with the release
+        env:
+          GH_TOKEN: ${{ github.token }}
+          VERSION: ${{ needs.game.outputs.version }}
+        run: bash release/publish-atlas.sh

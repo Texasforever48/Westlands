@@ -4,6 +4,8 @@ Explore Middle-earth on foot or in flight. A native macOS game built with Swift 
 
 ![The harbour lights at sunset, seen from the journal](docs/harbour.jpg)
 
+[Download for Mac](https://github.com/Texasforever48/Westlands/releases/latest) · [Read A Traveller’s Atlas](https://github.com/Texasforever48/Westlands/releases/download/v2.4.0/Westlands-Atlas-2.4.0.pdf) · [Browse the packages](https://github.com/Texasforever48/Westlands/packages)
+
 ## Three journeys
 
 In **the Grey Havens**, follow the lamps down to the White Ship. In **Rivendell**, cross the Bruinen and find the open book by the fire. In **Orthanc**, climb the stairs from the vale of Isengard and look into the Seeing-stone.
@@ -12,7 +14,9 @@ Each journey remembers your position, weather and progress. You can leave the ro
 
 ## Play on Mac
 
-Use an Apple silicon Mac with macOS 14 or later and the Apple Command Line Tools installed. Double-click **Play.command** or run the following from the project directory.
+Download [Westlands 2.4.0 for Apple silicon](https://github.com/Texasforever48/Westlands/releases/download/v2.4.0/Westlands-2.4.0-macOS-arm64.zip) on macOS 14 or later. Unzip the folder and open **Westlands.app**. This build is ad hoc signed and has not been notarised by Apple. macOS may block the first launch.
+
+To build from source, install the Apple Command Line Tools and double-click **Play.command** or run the following from the project directory.
 
 ```sh
 bash build.sh
@@ -43,6 +47,16 @@ Photographs go to **Pictures/Westlands**. Press **R** on foot to return to the s
 Press **V** for nearby views or **B** to set out from Hobbiton. **Return** opens the index. Use the arrow keys to choose a view, **Tab** to change volumes and **Return** to visit. On location, press **Space** to tour the views or **C** to fly freely. **Esc** brings you back to your walk.
 
 The three journeys have walking routes. The twelve locations in the second volume are scenic stops with free flight. Flying beyond the intended views can reveal the edges of the scenery.
+
+### Take the atlas with you
+
+The [26-page book](https://github.com/Texasforever48/Westlands/releases/download/v2.4.0/Westlands-Atlas-2.4.0.pdf) pairs each view with an English and Chinese caption. Select a name in the contents to visit a plate. Select its number to return.
+
+The [atlas ZIP](https://github.com/Texasforever48/Westlands/releases/download/v2.4.0/Westlands-Atlas-2.4.0.zip) contains 24 JPEGs and a [JSON catalogue](release/Atlas.md) with the camera paths, weather and captions. The same ZIP is available through GitHub Packages for use in other tools.
+
+| Maven repository | Artifact |
+| --- | --- |
+| `https://maven.pkg.github.com/texasforever48/Westlands` | `io.github.texasforever48:westlands-atlas:zip:2.4.0` |
 
 ## Inside the project
 
