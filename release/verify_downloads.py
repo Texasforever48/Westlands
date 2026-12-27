@@ -26,6 +26,10 @@ def verify(source, downloads):
     version = (source / 'release/version.txt').read_text().strip()
     check(re.fullmatch(r'[0-9]+\.[0-9]+\.[0-9]+', version), 'Malformed version')
     game = f'Westlands-{version}-macOS-arm64.zip'
+    image = f'Westlands-{version}-macOS-arm64.dmg'
+    checksum = (downloads / (image + '.sha256')).read_text().strip()
+    check(checksum == f'{digest(downloads / image)}  {image}', 'Disk image checksum mismatch')
+    print('SHA-256 verified', image)
     atlas = f'Westlands-Atlas-{version}.zip'
     book = f'Westlands-Atlas-{version}.pdf'
     lines = (downloads / 'SHA256SUMS.txt').read_text().splitlines()

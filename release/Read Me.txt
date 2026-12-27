@@ -1,6 +1,17 @@
-Westlands  2.4.0
+Westlands  2.4.1
 
-Open Westlands.app on an Apple silicon Mac with macOS 14 or later. The game is signed locally and has not been notarised by Apple.
+First launch on an Apple silicon Mac with macOS 14 or later
+
+Unzip the download, drag Westlands.app to Applications and open it there.
+The game is ad hoc signed and has not been notarised by Apple. No Terminal commands are needed.
+
+If macOS cannot verify the developer or check the app for malicious software, dismiss the alert.
+Only if you trust this download and know it is intact, open System Settings → Privacy & Security.
+Find Westlands under Security, click Open Anyway, authenticate if asked and confirm Open.
+Stop if macOS reports damage or malware, or says the app will harm your Mac.
+Apple’s guide is at https://support.apple.com/en-us/102445.
+
+On the road
 
 In the Grey Havens, follow the lamps down to the White Ship. In Rivendell, cross the Bruinen and find the open book by the fire. In Orthanc, climb the stairs from the vale of Isengard and look into the Seeing-stone.
 

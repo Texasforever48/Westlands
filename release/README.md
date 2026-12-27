@@ -2,7 +2,7 @@
 
 Build on an Apple silicon Mac. The Mac game and the atlas data use only the Command Line Tools. The PDF is a checked-in edition made with the Mac system fonts, ReportLab and pypdf.
 
-1. Match `version.txt` to the app version in `game/Info.plist`. For a two-part app version such as 2.4, use 2.4.0. Update the release notes, download links and player guides.
+1. For a named edition, run `python3 release/edition.py --title 'The White Ship' --change 'Describe the change for players.'` before the final commit. Repeat `--change` for more entries. Review the version, links, app metadata and both guides together.
 2. Run `bash release/atlas.sh` at the repository root. This compiles the game’s scene tables into an export tool and checks the pictures and translations.
 3. To refresh the printed edition, run `python3 release/book.py` with ReportLab and pypdf installed. Review the pages in `docs/Westlands-Atlas.pdf` and include the reviewed file with the edition.
 4. Run `bash release/pack.sh`. Check the archives and SHA256SUMS.txt in `dist/release`. Run the smoke and frame tests described in the main README on a Mac with Metal.
@@ -13,13 +13,17 @@ Write code, comments and documentation in English. Player-facing translations li
 
 ## Publishing
 
-A push changing `release/version.txt` on the original repository’s main branch requests publication. The workflow can also be started manually on that branch. A Mac runner builds the app and compares every bundled mesh, texture and translation with the source. The release includes the game, book, atlas ZIP and checksums.
+Each completed round goes to `main` in one push. A change to the game, assets, worlds, build script, installer artwork or packager, bundled player guides, book or version starts publication. Keep intermediate commits on a work branch. A README or preview image change alone does not create a release.
+
+The Mac runner uses the prepared version if present. If the current version is already tagged, it increments the patch and build numbers, refreshes the player guides and links, and uses the commit subject for the English change note. It pushes that metadata commit by fast-forward only after the local checks pass. Pull the updated branch before the next round. A conflicting push stops publication without overwriting the branch.
+
+The runner checks the signed app, mounts the DMG and compares the installed files with the ZIP. It publishes the DMG, its checksum, the game ZIP, the atlas PDF and ZIP, and the archive checksums together. It then downloads all six files without credentials and repeats the checks against the tagged source.
 
 A second job downloads the released atlas ZIP, verifies its checksum and publishes it to the repository’s GitHub Packages Maven registry. It downloads the registered ZIP again and compares the bytes. Neither job requires a personal access token. If a job fails after the release is published, rerun the failed job on the same commit. Use a new version for a changed build.
 
 ## Disk image
 
-The disk image wraps the Apple silicon app from the published ZIP. It keeps the existing signature and does not notarise or rebuild the game. Its checksum ships separately so the checksums for the original three files stay unchanged.
+The disk image wraps the Apple silicon app from the same ZIP sent to Releases. It keeps the existing signature and does not notarise or rebuild the game.
 
 To make a local copy, place the ZIP and SHA256SUMS.txt in `dist/release` and use Python 3.13 on macOS.
 
@@ -39,4 +43,4 @@ swift release/dmg/Artwork.swift
 tiffutil -cathidpicheck .build/engraving/Landing.png .build/engraving/Landing@2x.png -out release/dmg/Landing.tiff
 ```
 
-For a new edition, publish the game first. In a subsequent commit, set `release/dmg/source.sha256` to the verified checksum line for the published game ZIP. The installer workflow checks that pin, adds missing assets, downloads the DMG again and compares the app before updating the release notes. A rerun keeps existing assets.
+Run `python3 release/verify_downloads.py . dist/release` for the complete six-file check on a local build.

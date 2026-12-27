@@ -1,11 +1,6 @@
 name: Verify public downloads
 
 on:
-  push:
-    branches: [main]
-    paths:
-      - .github/workflows/verify.yml
-      - release/verify_downloads.py
   workflow_dispatch:
 
 permissions:
@@ -22,20 +17,14 @@ jobs:
         with:
           persist-credentials: false
           sparse-checkout: release
-      - name: Download the game, book, plates and checksums without credentials
+      - name: Download the disk image, archives, book and checksums without credentials
         id: edition
         run: |
           set -euo pipefail
           version=$(cat release/version.txt)
           [[ "$version" =~ ^[0-9]+\.[0-9]+\.[0-9]+$ ]]
           echo "tag=v$version" >> "$GITHUB_OUTPUT"
-          mkdir downloads
-          base="https://github.com/$GITHUB_REPOSITORY/releases/download/v$version"
-          for file in "Westlands-$version-macOS-arm64.zip" "Westlands-Atlas-$version.pdf" \
-                      "Westlands-Atlas-$version.zip" SHA256SUMS.txt; do
-            curl --fail --silent --show-error --location --proto '=https' --retry 3 \
-              --max-time 300 "$base/$file" --output "downloads/$file"
-          done
+          bash release/download.sh downloads
       - name: Read the corresponding source tag
         uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683 # v4.2.2
         with:
