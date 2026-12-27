@@ -2,7 +2,9 @@
 
 Explore Middle-earth on foot or in flight. A native macOS game built with Swift and Metal, featuring three journeys and 24 scenic views.
 
-[![The harbour lights at sunset, seen from the journal](docs/preview/harbour.jpg)](docs/harbour.jpg)
+<p align="center">
+  <a href="docs/harbour.jpg"><img src="docs/preview/harbour.webp" width="768" alt="The harbour lights at sunset, seen from the journal"></a>
+</p>
 
 **[Download for Mac (.dmg)](https://github.com/Texasforever48/Westlands/releases/download/v2.4.1/Westlands-2.4.1-macOS-arm64.dmg)** &nbsp; · &nbsp; [Release notes](https://github.com/Texasforever48/Westlands/releases/tag/v2.4.1) &nbsp; · &nbsp; [A Traveller’s Atlas](https://github.com/Texasforever48/Westlands/releases/download/v2.4.1/Westlands-Atlas-2.4.1.pdf) &nbsp; · &nbsp; [GitHub Packages](https://github.com/Texasforever48/Westlands/packages/3494867)
 
@@ -20,7 +22,9 @@ Each journey remembers your position, weather and progress. You can leave the ro
 2. Wait for the copy to finish. In the Finder sidebar, eject **Westlands 2.4.1**.
 3. Open **Applications** in Finder and double-click **Westlands**. If the game opens, you’re ready to play.
 
-[![The Westlands disk image in Finder, with the White Ship app icon on the left and Applications on the right](docs/preview/installer.jpg)](docs/installer.png)
+<p align="center">
+  <a href="docs/installer.png"><img src="docs/preview/installer.webp" width="768" alt="The Westlands disk image in Finder, with the White Ship app icon on the left and Applications on the right"></a>
+</p>
 
 Prefer the [ZIP archive](https://github.com/Texasforever48/Westlands/releases/download/v2.4.1/Westlands-2.4.1-macOS-arm64.zip)? Unzip it, copy **Westlands.app** from the extracted folder to **Applications**, then follow step 3.
 
@@ -55,7 +59,9 @@ Photographs go to **Pictures/Westlands**. Press **R** on foot to return to the s
 
 ## The atlas
 
-[![The second volume of the atlas, open at Caras Galadhon](docs/preview/atlas.jpg)](docs/atlas.jpg)
+<p align="center">
+  <a href="docs/atlas.jpg"><img src="docs/preview/atlas.webp" width="768" alt="The second volume of the atlas, open at Caras Galadhon"></a>
+</p>
 
 Press **V** for nearby views or **B** to set out from Hobbiton. **Return** opens the index. Use the arrow keys to choose a view, **Tab** to change volumes and **Return** to visit. On location, press **Space** to tour the views or **C** to fly freely. **Esc** brings you back to your walk.
 
