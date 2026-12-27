@@ -1,0 +1,11 @@
+.DS_Store
+.build/
+build/
+dist/
+*.app/
+*.zip
+*.dylib
+__pycache__/
+.venv/
+.env*
+*.xcuserstate
