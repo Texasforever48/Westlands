@@ -1,4 +1,4 @@
-Westlands  2.4.1
+Westlands  2.4.2
 
 First launch on an Apple silicon Mac with macOS 14 or later
 

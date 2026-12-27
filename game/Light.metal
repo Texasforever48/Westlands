@@ -6,7 +6,7 @@ struct Frame {
 };
 struct Vertex {packed_float3 p;packed_float3 n;uchar4 col;uchar4 tag;};
 struct Sprig {packed_float3 p;float radius;uchar4 col;};
-struct Surf {float4 pos [[position]];float3 p,n,col;float4 tag;};
+struct Surf {float4 pos [[position]];float3 p,n,col;float4 tag;float3 paving;};
 struct Sky {float4 pos [[position]];float2 c;};
 struct Leaf {float4 pos [[position]];float rad [[point_size]];float3 tint;float3 p;};
 struct Ocean {float4 pos [[position]];float3 wp;};
@@ -68,13 +68,22 @@ float sunlight(float3 p,float3 n,constant Frame &u,depth2d<float> shadow){
  float3 sp=(u.sunPV*float4(p+n*.034,1)).xyz;
  float2 uv=sp.xy*float2(.5,-.5)+.5;
  if(any(abs(sp.xy)>.998))return .79;
+ // A fixed, circular kernel keeps the penumbra stable during camera pans.
  float sum=0;
- for(int i=-1;i<=1;i++)for(int j=-1;j<=1;j++)
-  sum+=shadow.sample_compare(compareZ,uv+float2(i,j)*.000321,sp.z-.000085);
- return .065+.935*sum/9;
+ float span=(1.38+.73*u.options.z)/float(shadow.get_width());
+ for(int i=0;i<12;i++){
+  float angle=float(i)*2.399963;
+  float2 shift=float2(cos(angle),sin(angle))*sqrt((float(i)+.5)/12.);
+  sum+=shadow.sample_compare(compareZ,uv+shift*span,sp.z-.000085);
+ }
+ return .065+.935*sum/12;
 }
 vertex Surf coastVS(uint id [[vertex_id]],device const Vertex *verts [[buffer(0)]],constant Frame &u [[buffer(1)]]) {
  Vertex a=verts[id];float3 p=a.p;float4 tag=float4(a.tag)/255;float t=u.eye.w;
+ // Dressed slab tops use the two spare finish bytes for local coordinates.
+ // Decode before animation so the far edge never behaves like sailcloth.
+ float3 paving=float3(tag.xy,float(a.col.a)/255);
+ if(a.tag.z==68||a.tag.z==70)tag.xy=0;
  p=transport(p,tag.z,u);
  if(tag.a>.91){
   float3 roost[9]={float3(-8,18,-23),float3(-11,20,-27),float3(-14,21,-34),float3(15,19,-43),float3(11,17,-39),float3(19,20,-41),float3(-21,23,-20),float3(4,18,-57),float3(-1,15,-52)};
@@ -96,18 +105,90 @@ vertex Surf coastVS(uint id [[vertex_id]],device const Vertex *verts [[buffer(0)
  }else if(tag.g>.93) {
   p.x+=.026*sin(2.31*t+p.z*.565)*sin((p.y-4.4)*.34);
  }
- Surf q;q.pos=u.pv*float4(p,1);q.p=p;q.n=a.n;q.col=float3(a.col.rgb)/255;q.tag=tag;return q;
+ Surf q;q.pos=u.pv*float4(p,1);q.p=p;q.n=a.n;q.col=float3(a.col.rgb)/255;q.tag=tag;q.paving=paving;return q;
 }
 float3 lightLamp(float3 p,float3 n,float4 source,float time){
  float3 d=source.xyz-p;
  return float3(1,.412,.101)*source.w*(.97+.036*sin(time*4.3))*(.15+.93*saturate(dot(n,normalize(d))))*2.1/(.32+dot(d,d));
 }
+
+// Integrate each edge over the projected pixel. Subtracting two edges also
+// preserves the coverage of a metal band narrower than a pixel.
+float inlayEdge(float distance, float width){
+ return smoothstep(-width,width,distance);
+}
+float inlayBand(float r,float low,float high,float width){
+ return inlayEdge(r-low,width)-inlayEdge(r-high,width);
+}
+float kite(float2 p,float start,float waist,float end,float breadth,float width){
+ float flank=min((p.x-start)/(waist-start),(end-p.x)/(end-waist))*breadth;
+ return inlayEdge(flank-abs(p.y),width);
+}
+
+// Both landings share one pattern in local coordinates. The metal, enamel
+// and stone use a single depth sample, including where the needles cross a ring.
+float2 compassRose(float2 q,float2 dx,float2 dy,float grain,float detail,float rain,
+                   float wear,float2 toolMarks,thread float3 &base,thread float3 &n,
+                   thread float &rough,thread float3 &glint){
+ float r=length(q);
+ float2 radial=q/max(r,.001f);
+ float2 tangent=float2(-radial.y,radial.x);
+ float wr=max(.00045f,.73*(abs(dot(radial,dx))+abs(dot(radial,dy))));
+ float wt=max(.00045f,.73*(abs(dot(tangent,dx))+abs(dot(tangent,dy))));
+ float wk=max(wt,.48*wr);
+ float outer=inlayBand(r,.928,1.,wr), inner=inlayBand(r,.790,.817,wr);
+ float bright=inlayBand(r,.967,1.,wr);
+
+ // Fold into a 45 degree sector, with a long point on each cardinal axis.
+ float2 a=abs(q);
+ float2 sector=float2(max(a.x,a.y),min(a.x,a.y));
+ float2 diagonal=float2(sector.x+sector.y,sector.x-sector.y)*.70710678;
+ float main=kite(sector,.062,.180,.914,.0746,wt);
+ float minor=kite(diagonal,.062,.180,.612,.0746,wt);
+ float needle=max(main,minor);
+ float side=sector.y<diagonal.y?sector.y:-diagonal.y;
+ if(a.y>a.x)side=-side;
+ if(q.x*q.y<0)side=-side;
+ float facet=inlayEdge(side,wt);
+
+ // The blue lozenges and small gold studs sit halfway between the points.
+ float2 jewel=float2(dot(sector,float2(.92387953,.38268343)),
+                     dot(sector,float2(-.38268343,.92387953)));
+ float mount=kite(jewel,.410,.685,.779,.067,wk);
+ float blue=kite(jewel,.451,.677,.776,.0427,wk);
+ float stud=kite(jewel,.825,.870,.916,.0529,max(wr,wt));
+ float arc=inlayBand(r,.859,.873,wr)*inlayBand(min(sector.y,diagonal.y),.062,.256,wt);
+ float hub=1-inlayEdge(r-.084,wr);
+ float gem=1-inlayEdge(r-.063,wr);
+ float cover=max(max(outer,inner),max(max(needle,hub),max(arc,max(stud,mount))));
+ float enamel=saturate(max(blue,max(arc,gem))/max(.001f,cover));
+ float polish=mix(.56f,1.f,max(bright,max(stud,mount)));
+ polish=mix(polish,.61+.20*minor+.27*facet,needle);
+ polish=mix(polish,1.f,hub);
+ // Darken the grooves cut into the rim. The rubbed faces keep a warmer sheen.
+ float groove=inlayBand(r,.962,.967,wr)+inlayBand(r,.798,.802,wr)*(1-needle);
+ float age=smoothstep(.44f,.71f,.53*detail+.47*grain+.53*(.3-wear));
+ polish*=1-.51*groove;
+ float3 metal=mix(float3(.288,.169,.064)*polish,float3(.046,.107,.097),age*.57);
+ float3 glaze=mix(float3(.011,.087,.128),float3(.021,.108,.092),arc);
+ float3 finish=mix(metal,glaze,enamel)*(.65+.36*grain+.54*wear);
+ float3 reflectance=mix(float3(.56,.371,.15)*polish*(1-.7*age),float3(.044,.055,.061),enamel);
+ base=mix(base,finish,cover);
+ glint=mix(glint,reflectance,cover);
+ rough=mix(rough,.422+.114*age+.054*(grain-.5)-.068*rain+.11*(.3-wear),cover);
+ float2 tilt=tangent*((facet-.5)*.056*needle)+radial*(gem*.19*min(1.f,r/.063));
+ tilt+=toolMarks*(.047+.043*age)*(1-.72*enamel);
+ n=normalize(mix(n,normalize(float3(tilt.x,1,tilt.y)),cover));
+ return float2(cover*(1-enamel),cover);
+}
+
 fragment float4 coastFS(Surf v [[stage_in]],constant Frame &u [[buffer(1)]],
  texture2d<float> marble [[texture(0)]],texture2d<float> marbleN [[texture(1)]],texture2d<float> marbleR [[texture(2)]],
  texture2d<float> rockD [[texture(3)]],texture2d<float> rockN [[texture(4)]],texture2d<float> oakD [[texture(5)]],texture2d<float> oakN [[texture(6)]],
- depth2d<float> sh [[texture(7)]],texturecube<float> chamber [[texture(9)]]){
+ depth2d<float> sh [[texture(7)]],texturecube<float> chamber [[texture(9)]],
+ texture2d<float> rainMirror [[texture(10)]]){
  float3 p=v.p,base=v.col;
- if(u.sunColor.w>0&&p.y<-.025)discard_fragment();
+ if(u.sunColor.w>0&&p.y<u.sunColor.w-1.025)discard_fragment();
  float day=u.options.x,night=u.options.y,mist=u.options.z,rain=u.options.w;
  float t=u.eye.w;
  float3 view=normalize(u.eye.xyz-p),sun=u.sun.xyz;
@@ -181,8 +262,19 @@ fragment float4 coastFS(Surf v [[stage_in]],constant Frame &u [[buffer(1)]],
  bool wood=v.tag.g>.1&&v.tag.g<.55, sail=v.tag.g>.9;
  bool brass=v.tag.g>.01&&v.tag.g<.087;
  bool built=v.tag.z>.20&&v.tag.z<.39;
- bool flagstone=built&&((abs(p.x)<5.434&&p.z>33.96&&p.z<=53&&p.y>=2.14)||(p.y>2.01&&p.y<2.166&&((p.z>=-3&&p.z<25.564&&abs(p.x-5.8+.0093*sq(p.z-5))<3.28)||(p.z<=-3&&length(p.xz-float2(5.2048,-3))<3.32))));
  bool ground=abs(geom.y)>.59;
+ bool coast=u.region.x<.5;
+ bool valley=u.region.x>.5 && u.region.x<1.5;
+ bool quay=coast && built && p.y>2.01 && p.y<2.166 &&
+     ((p.z>=-3 && p.z<25.564 && abs(p.x-5.8+.0093*sq(p.z-5))<3.28) ||
+      (p.z<=-3 && length(p.xz-float2(5.2048,-3))<3.32));
+ bool westStairs=coast && built && abs(p.x)<5.434 && p.z>33.96 && p.z<=53.01 && p.y>=2.14;
+ bool bridge=valley && p.z>12 && p.z<46 && abs(p.x)<3.21 &&
+     abs(p.y-8.6-2.2*sin((p.z-12)*.09239978))<.05;
+ bool flagstone=westStairs||quay||bridge;
+ bool stonePath=flagstone || (ground && ((coast && built && (abs(p.y-2.144)<.016 || abs(p.y-12.15)<.038)) ||
+     (valley && kind==0 && (abs(p.y-8.60)<.016 || abs(p.y-12.62)<.031 ||
+      (abs(p.x)<4.17 && p.z<=3.02 && p.z>=-8.05 && p.y>8.59 && p.y<12.66)))));
  float3 rest=p;
  if(v.tag.z>.142&&v.tag.z<.18)rest.z+=u.voyage.x;
  float2 uv=ground?rest.xz:(abs(geom.z)>.62?rest.xy:rest.zy);
@@ -190,7 +282,7 @@ fragment float4 coastFS(Surf v [[stage_in]],constant Frame &u [[buffer(1)]],
  float nearFade=1-smoothstep(8.f,83.f,dist);
  float detail=fb(uv*1.23+.15*fb(uv*1.61));
  float grain=fb(uv*8.73+.42*detail);
- float2 bump=0;float rough=.79, relief=0;
+ float2 bump=0;float rough=.79, relief=0, film=0;
  float lamp=v.tag.r;
  float3 glint=float3(.032);
  if(u.region.x>.5&&u.region.x<1.5 && abs(p.x)<.85 && abs(p.z+21.67)<.514 && p.y>13.76 && p.y<14.1){
@@ -272,6 +364,17 @@ fragment float4 coastFS(Surf v [[stage_in]],constant Frame &u [[buffer(1)]],
   base*=.34+.18*grain;
   glint=float3(.54,.35,.145)*(.53+.8*detail);
   relief=.0008*grain;
+  if(coast || valley){
+   // Exposed bronze oxidises along the runoff, leaving polished high points.
+   float3 alloy=rockD.sample(scan,uv*.73).rgb;
+   float oxide=.81*smoothstep(.635f,.808f,.37*detail+.32*grain+.31*fb(uv*2.24)+.34*luma(alloy));
+   float rub=smoothstep(.17f,.52f,alloy.r);
+   base=mix(base*(.73+.49*rub),float3(.038,.128,.111)*(.41+grain),oxide*.84);
+   rough=clamp(.48-.179*rub+.35*oxide,.28,.84);
+   glint=mix(glint,float3(.048,.079,.071),oxide);
+   bump=(rockN.sample(scan,uv*.73).xy*2-1)*.14;
+   relief+=.00074*oxide;
+  }
  }else if(wood){
   tc=(ground?rest.zx:float2(rest.z+.3*rest.x,rest.y))*float2(.31,.178);
   float timber=luma(oakD.sample(scan,tc).rgb);
@@ -293,18 +396,108 @@ fragment float4 coastFS(Surf v [[stage_in]],constant Frame &u [[buffer(1)]],
    if(u.region.x==8)base=mix(base,float3(.023,.067,.014)*(.45+.9*grain),moss*.71);
    relief+=.014*split+.019*grooves+.008*grain;
   }
+ }else if(kind==69){
+  base*=.25+.28*grain;
+  rough=.94;
+ }else if(kind==68 || kind==70 || (stonePath && lamp<.009 && v.tag.a<.5)){
+  // Keep each slab's material in world space. Its local coordinates describe
+  // edge wear only. Derivatives never cross the random offsets between stones.
+  bool laid=kind==68||kind==70;
+  bool stair=u.region.x<.5&&p.z>33.97&&p.z<53.02&&abs(p.x)<5.45;
+  float2 plane=ground?p.xz:(abs(geom.z)>.62?p.xy:p.zy);
+  float2 dx=dfdx(plane),dy=dfdy(plane);
+  float pixel=max(length(dx),length(dy));
+  float fine=1-smoothstep(.003f,.033f,pixel);
+  float mid=1-smoothstep(.021f,.128f,pixel);
+  float2 cellSize=float2(1.16,.64);
+  float2 grid=plane/cellSize;
+  float rowId=floor(grid.y);
+  grid.x=grid.x*(.908+.18*hash(float2(rowId,17)))+hash(float2(rowId,41));
+  float2 tile=laid?v.paving.xy:fract(grid);
+  float seed=laid?v.paving.z:hash(floor(grid));
+  float2 offset=float2(seed,hash(float2(seed,20.1)));
+  float2 pos=plane+offset*13.12;
+  float2 metres=kind==68?float2(stair?1.51:.956,stair?.37:.50):cellSize;
+  // The photographed marble sheet contains joint lines. Sample inside one
+  // unbroken block so only the geometry defines the seams between slabs.
+  float2 swatch=seed<.29 ? float2(.021,.015) : seed<.58 ? float2(.487,.24) :
+                 seed<.78 ? float2(.341,.468) : float2(.692,.726);
+  float2 size=seed<.29 ? float2(.281,.165) : seed<.58 ? float2(.188,.16) :
+              seed<.78 ? float2(.29,.156) : float2(.211,.16);
+  float2 stoneUV=swatch+size*tile;
+  float2 mx=dx*size/metres,my=dy*size/metres;
+  float scanTone=luma(marble.sample(scan,stoneUV,gradient2d(mx,my)).rgb);
+  float scanRough=marbleR.sample(scan,stoneUV,gradient2d(mx,my)).r;
+  float2 chisel=marbleN.sample(scan,stoneUV,gradient2d(mx,my)).xy*2-1;
+  float2 margins=min(tile,1-tile)*metres;
+  float border=min(margins.x,margins.y);
+  bool plain=(!laid&&flagstone);
+  if(plain)border=.13;
+  float2 detailUV=pos*.78;
+  float2 largeUV=pos*.257;
+  float stone=luma(rockD.sample(scan,largeUV,gradient2d(dx*.257,dy*.257)).rgb);
+  float grit=luma(rockD.sample(scan,detailUV,gradient2d(dx*.78,dy*.78)).rgb);
+  float2 pores=rockN.sample(scan,detailUV,gradient2d(dx*.78,dy*.78)).xy*2-1;
+  float2 cuts=rockN.sample(scan,largeUV,gradient2d(dx*.257,dy*.257)).xy*2-1;
+  float flecks=smoothstep(.26f,.53f,grit);
+  float pits=(1-smoothstep(.07f,.225f,grit))*(.38+.62*fine);
+  float chip=smoothstep(.36f,.69f,grain+.35*(stone-.31));
+  float nick=smoothstep(.27f,.67f,chip+.4*pits);
+  float sd=border-.009*nick-.004*(grit-.25);
+  float soft=.001+.46*pixel;
+  float joint=(laid||plain)?0:(1-smoothstep(.003f-soft,.007f+soft,sd))*mid;
+  float bevel=(1-smoothstep(-soft,.021+.8*soft,sd))*mid;
+  float rim=(1-smoothstep(.005,.065+soft,sd))*mid;
+
+  // Two scales of folded mineral bands, cut in different directions on each block.
+  float2 axis=normalize(float2(1.,(seed-.5)*2.5));
+  float2 across=float2(-axis.y,axis.x);
+  float2 q=float2(dot(pos,axis),dot(pos,across))*float2(.91,2.36);
+  float warp=fb(q*.73+detail*.47);
+  float path=fb(q+float2(.39,.83)*warp+.22*grain);
+  float fault=abs(path-.496+.085*(stone-.3));
+  float vein=(1-smoothstep(.002f,.014+.37*pixel,fault))*mid;
+  float cloud=exp(-fault*16.)*mid;
+  float calcite=exp(-abs(path-.57)*67.)*mid;
+  float cleft=smoothstep(.51f,.70f,warp+.062*grain)*vein;
+  float patina=smoothstep(.34f,.74f,detail*.73+.33*grain+.18*(stone-.25));
+  float trench=clamp(.118*rim+.125*bevel+.48*joint+.23*cleft,0.f,.79f);
+  float3 pearl=mix(float3(.84,.903,.97),float3(1.028,1.,.94),offset.y);
+  float3 ash=mix(float3(.57,.645,.684),float3(.805,.804,.761),seed);
+  float3 mineral=mix(pearl,ash,cloud*.82+.17*patina);
+  float lightness=.847+.22*seed+.30*(detail-.49)+.50*(stone-.30)+.24*(grit-.30);
+  lightness+=.165*calcite+.084*flecks-.158*vein-.19*pits-.092*patina;
+  lightness+=clamp(1.29*(scanTone-.615),-.22f,.158f)*mid;
+  base*=mineral*clamp(lightness,.43,1.34)*(1-trench);
+  float moss=rim*patina*smoothstep(.28f,.74f,grain+chip*.16)*(.36+.31*rain);
+  base=mix(base,float3(.072,.090,.052)*(.67+.8*grit),moss);
+  if(u.region.x<.5&&p.y<2.4)base*=mix(float3(1),float3(.64,.79,.817),patina*.56);
+
+  // Large-scale wear, stone pores and wetness affect the highlights independently.
+  tc=plane;
+  bump=(cuts*(.191+.21*rim)+pores*(.237+.31*chip+.16*pits)*fine+chisel*1.14)*mid;
+  bump.y=-bump.y;
+  relief=mid*(.0041*grain+.0019*stone+.0014*detail-.0014*cleft-.0012*pits*fine+.0021*scanTone);
+  relief-=.003*bevel+.003*joint+.0024*rim;
+  n=normalize(mix(n,geom,kind==70?.68:(laid?.87:.4)));
+  if(u.up.w>0 && ground && abs(p.y-u.up.w)<.04){
+   float pool=fb(plane*.59+float2(.17,.09)*detail);
+   film=smoothstep(.31f,.653f,pool+.143*(grain-.45))*(1-.70*rim);
+   base*=1-.32*film;
+   bump*=1-.65*film;
+   relief*=1-.48*film;
+  }
+  rough=clamp(.36+.16*offset.y+.16*patina+.16*pits+.14*rim-.092*calcite+.12*(grit-.25)+.38*(scanRough-.39),.35,.91);
+  rough=mix(.674f,rough,mid)+rain*(.12+.067*rim-.178*film);
+  glint=mix(float3(.034,.036,.038),float3(.054,.056,.058),rain*(1-rim));
  }else if(v.tag.a<.9&&lamp<.009){
   float2 tile=uv*(ground?float2(1.08,1.74):float2(.92,2.19));
-  if(flagstone){
-   if(p.z>33.96)tile=float2((p.x+5.425)/1.55,(p.z-34)*54/19);
-   else tile=float2((p.x-5.8+.0093*sq(p.z-5)+2.9)*3/2.9,(p.z+3)/.56);
-  }
   tile.x+=.5*fmod(floor(tile.y)+256.f,2.f);
   float2 cell=floor(tile),slab=fract(tile);
   float2 span=abs(slab-.5);
   float border=max(span.x,span.y),variation=hash(cell);
-  float joint=flagstone?0:smoothstep(.476f,.499f,border+.02*(grain-.5))*clamp(1-dist*.011,.18,1.);
-  float wear=smoothstep(.414f,.507f,border+.133*(grain-.55))*(flagstone?.61:1);
+  float joint=smoothstep(.476f,.499f,border+.02*(grain-.5))*clamp(1-dist*.011,.18,1.);
+  float wear=smoothstep(.414f,.507f,border+.133*(grain-.55));
   tc=variation<.33 ? float2(.027,.016)+slab*float2(.289,.17) :
      variation<.66 ? float2(.48,.23)+slab*float2(.193,.19) :
      variation<.84 ? float2(.34,.467)+slab*float2(.307,.19) :
@@ -339,8 +532,33 @@ fragment float4 coastFS(Surf v [[stage_in]],constant Frame &u [[buffer(1)]],
  float3 micro=(a*dfdx(relief)+b*dfdy(relief))/max(1.e-9f,abs(det));
  n=normalize(n+sign(det)*(mapN*.93-clamp(micro,-.44f,.44f)*.61));
  rough=clamp(rough-.31*rain+.115*(grain-.5),.136,1.);
+ if(kind==68 || kind==70 || brass){
+  float3 nx=dfdx(n),ny=dfdy(n);
+  rough=sqrt(min(1.f,rough*rough+min(.112f,.31*(dot(nx,nx)+dot(ny,ny)))));
+ }
+ float metalCoverage=brass?1.f:0.f;
+ float contact=1;
+ float3 shadowNormal=geom;
+ if(coast && (kind==69 || kind==70) && view.y>.015){
+  float radius=p.y<8?3.13:4.46;
+  float2 centre=float2(0,p.y<8?29.41:61.25);
+  if(distance(p.xz,centre)<radius+1.35){
+   // Project onto the finished surface so the metal bridges recessed joints.
+   float2 slope=view.xz/view.y;
+   float2 face=p.xz+slope*((p.y<8?2.148:12.152)-p.y);
+   float2 dx=dp.xz-slope*dp.y,dy=dq.xz-slope*dq.y;
+   float wear=luma(rockD.sample(scan,face*.73,gradient2d(dx*.73,dy*.73)).rgb);
+   float2 marks=rockN.sample(scan,face*.73,gradient2d(dx*.73,dy*.73)).xy*2-1;
+   float2 inlay=compassRose((face-centre)/radius,dx/radius,dy/radius,grain,detail,rain,
+                            wear,marks,base,n,rough,glint);
+   metalCoverage=inlay.x;
+   shadowNormal=mix(geom,float3(0,1,0),inlay.y);
+   contact=1-inlay.y;
+   if(u.up.w>0 && abs(p.y-u.up.w)<.04)film=mix(film,.18f,inlay.y);
+  }
+ }
  base*=1-.237*rain;
- float vis=sunlight(p,geom,u,sh);
+ float vis=sunlight(p,shadowNormal,u,sh);
  float3 h=normalize(view+sun);
  float nv=saturate(dot(n,view)),nl=saturate(dot(n,sun)),nh=saturate(dot(n,h));
  float alpha=sq(sq(rough));
@@ -417,9 +635,20 @@ fragment float4 coastFS(Surf v [[stage_in]],constant Frame &u [[buffer(1)]],
  if(rain>.05 && ground && !leafy){
   float pool=smoothstep(.44f,.74f,detail+.08*grain);
   color+=float3(.062,.093,.12)*pool*(.13+.87*powr(1-nv,2.f));
+  if(film>.001){
+   float2 reflectedUV=v.pos.xy*u.screen.zw+float2(dot(n,u.right.xyz),dot(n,u.up.xyz))*.19;
+   float2 spread=(.002+.013*rough)*float2(.52,1.);
+   float3 mirror=rainMirror.sample(edge,reflectedUV).rgb*.40;
+   mirror+=rainMirror.sample(edge,reflectedUV+spread).rgb*.15;
+   mirror+=rainMirror.sample(edge,reflectedUV-spread).rgb*.15;
+   spread.x=-spread.x;
+   mirror+=rainMirror.sample(edge,reflectedUV+spread).rgb*.15;
+   mirror+=rainMirror.sample(edge,reflectedUV-spread).rgb*.15;
+   color=mix(color,min(float3(1.45),mirror),film*(.147+.61*sq(1-nv)));
+  }
  }
  if(leafy)color+=base*(.08+.34*saturate(dot(-n,sun)))*vis*(1-night*.9);
- if(brass)color+=glint*(.06+.39*powr(1-nv,2.f))*(1-night*.71);
+ color+=glint*(.06+.39*powr(1-nv,2.f))*(1-night*.71)*metalCoverage;
  if(sail)color+=mix(float3(1,.81,.531),float3(.98,.967,.848),day)*(.062+.285*powr(saturate(dot(-view,solar(u))),19.f))*(1-night)*(.96-.72*mist)*(.54+.61*grain);
  if(lamp>.9){
   float power=(.64+1.93*night+.57*mist)*(1-.91*day);
@@ -437,19 +666,25 @@ fragment float4 coastFS(Surf v [[stage_in]],constant Frame &u [[buffer(1)]],
   color+=float3(1,.412,.097)*lamp*(.11+night*4.1+.33*mist)*(.31+window);
  }
  color+=base*(lightLamp(p,n,u.lamp0,t)+lightLamp(p,n,u.lamp1,t)+lightLamp(p,n,u.lamp2,t))*(1-.53*day);
- return float4(air(color,p,u),1);
+ // In the opaque HDR pass, alpha weights the contact shade. A recessed
+ // mortar joint should cast no screen-space shadow through a solid inlay.
+ return float4(air(color,p,u),contact);
 }
 vertex Leaf treeVS(uint id [[vertex_id]],device const Sprig *a [[buffer(0)]],constant Frame &u [[buffer(1)]]){
  Sprig l=a[id];Leaf q;float3 p=l.p;
  p.x+=.036*(1+u.options.w)*sin(p.z*2+p.y*.45+u.eye.w*.96)*sin(u.eye.w*.43+p.y*.59);
  q.pos=u.pv*float4(p,1);
  q.rad=clamp(.64*l.radius*u.screen.y/length(u.up.xyz)/max(q.pos.w,.01f),1.3,55.);
- q.p=p;q.tint=float3(l.col.rgb)/255;return q;
+ q.p=l.p;q.tint=float3(l.col.rgb)/255;return q;
 }
 fragment float4 treeFS(Leaf v [[stage_in]],float2 point [[point_coord]],constant Frame &u [[buffer(1)]],depth2d<float> sh [[texture(7)]]){
  float2 xy=point-.5;
- float d=.49*noise2(xy*14+v.p.xy*3.7)+.51*hash(floor(xy*31+v.p.yz*21));
- if(d<.314+.76*smoothstep(.17f,.5f,length(xy)))discard_fragment();
+ // Keep the leaf mask attached to the original branch as the canopy moves.
+ float radius=length(xy);
+ float leafDetail=1-smoothstep(.036f,.139f,fwidth(point.x));
+ float d=.58*noise2(xy*8+v.p.xy*3.7)+.42*noise2(xy*float2(17,29)+v.p.yz*21);
+ d=mix(.51f,d,leafDetail);
+ if(d<.293+.72*smoothstep(.12f,.52f,radius))discard_fragment();
  float lit=sunlight(v.p,float3(0,1,0),u,sh);
  float3 rgb=v.tint*(.17+1.4*d)*(.46+.73*lit)*mix(float3(1,1,1),float3(.154,.225,.314),u.options.y);
  return float4(air(rgb,v.p,u),1);
@@ -567,7 +802,10 @@ fragment float4 seaFS(Ocean v [[stage_in]],constant Frame &u [[buffer(1)]],textu
  float sheen=fb(wp*float2(.97,3.7)+time*.23);
  float quay=abs(wp.x-5.8+.0093*sq(wp.y-5))-3.05;
  if(wp.y< -3)quay=length(wp-float2(5.21,-3))-3.2;
- float wrack=smoothstep(.41f,.68f,sheen)*exp(-abs(quay)*2.33);
+ float advance=.21*sin(time*1.24+wp.y*.74)+.13*sin(time*2.1-wp.y*.45);
+ float tide=abs(quay-.09-advance-.18*(r-.5));
+ float wrack=smoothstep(.34f,.66f,sheen)*exp(-tide*2.33);
+ wrack+=smoothstep(.31f,.59f,fine)*exp(-tide*9.8)*(.45+.33*r);
  float ring=abs(length(wp-float2(14,-32))-4.6-.39*sin(time+wp.x));
  wrack+=smoothstep(.59f,.76f,r)*exp(-ring*.91);
  float2 stern=wp-float2(-1.86,14-u.voyage.x);
@@ -653,9 +891,30 @@ float3 ashColumn(float3 behind,float z,float2 uv,constant Frame &u) {
  }
  return behind*(1.-mass)+scatter;
 }
-fragment float4 postFS(Sky v [[stage_in]],constant Frame &u [[buffer(1)]],texture2d<float> scene [[texture(0)]],depth2d<float> depth [[texture(1)]]) {
+// Integrate lit air up to the first visible surface. The same shadow map
+// that shades the stones also occludes shafts behind trees and archways.
+float3 litAir(float2 uv,float z,constant Frame &u,depth2d<float> sh){
+ if(u.region.x>1.5 || u.options.y>.5 || u.options.w>.5 || z<5)return 0;
+ float3 ray=u.forward.xyz+(2*uv.x-1)*u.right.xyz+(1-2*uv.y)*u.up.xyz;
+ float alignment=saturate(dot(normalize(ray),solar(u)));
+ float scattering=.05+.95*powr(alignment,6.f);
+ float path=min(z,86.f);
+ float3 endPoint=u.eye.xyz+ray*path;
+ float3 a=(u.sunPV*float4(u.eye.xyz,1)).xyz;
+ float3 b=(u.sunPV*float4(endPoint,1)).xyz;
+ float visibility=0;
+ for(int i=0;i<12;i++){
+  float3 q=mix(a,b,(float(i)+.5)/12.);
+  float2 tc=q.xy*float2(.5,-.5)+.5;
+  visibility+=sh.sample_compare(compareZ,tc,q.z-.00009);
+ }
+ float density=(1-exp(-path*(.0026+.0032*u.options.z)))*smoothstep(5.f,18.f,z);
+ return u.sunColor.rgb*scattering*(visibility/12.)*density*.52;
+}
+fragment float4 postFS(Sky v [[stage_in]],constant Frame &u [[buffer(1)]],texture2d<float> scene [[texture(0)]],depth2d<float> depth [[texture(1)]],depth2d<float> shadow [[texture(7)]]) {
  float2 uv=v.c,px=u.screen.zw;
- float3 color=scene.sample(edge,uv).xyz;
+ float4 surface=scene.sample(edge,uv);
+ float3 color=surface.rgb;
  float z=linearZ(depth.sample(depthSampler,uv));
  float3 glow=0,nearby=0;float total=0;
  float radius=clamp(u.screen.y*.22/z,4.f,34.f);
@@ -681,7 +940,8 @@ fragment float4 postFS(Sky v [[stage_in]],constant Frame &u [[buffer(1)]],textur
  float visibleContrast=exp(-max(0.f,z-4)*u.fog.w*(1+.81*u.options.z));
  float occlusion=min(.46f,total*.045)*(1-smoothstep(62.f,218.f,z))*visibleContrast;
  color=mix(color,nearby*(1./12.),smoothstep(.092f,.36f,trigger)*.46);
- color*=1-occlusion;
+ color*=1-occlusion*surface.a;
+ color+=litAir(uv,z,u,shadow);
  color+=glow*(.018+.022*u.options.y);
  if(u.region.x==14)color=ashColumn(color,z,uv,u);
  if(u.region.x>2.5){

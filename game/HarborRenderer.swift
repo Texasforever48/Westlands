@@ -76,6 +76,8 @@ final class Renderer {
     let shadowTex:MTLTexture, maps:[MTLTexture], depth:MTLDepthStencilState, readDepth:MTLDepthStencilState
     let encoderLimit=DispatchSemaphore(value:3)
     var mainColor:MTLTexture!,mainDepth:MTLTexture!,refColor:MTLTexture!,refDepth:MTLTexture!
+    private var wetColor: MTLTexture?, wetDepth: MTLTexture?
+    private let dryFallback: MTLTexture
     let chamber:MTLTexture, chamberDepth:MTLTexture, emptyCube:MTLTexture
     var chamberLighting = -1
     var lastWeather:Float = -1
@@ -113,6 +115,7 @@ final class Renderer {
         depth=d.makeDepthStencilState(descriptor:z)!
         z.isDepthWriteEnabled=false;readDepth=d.makeDepthStencilState(descriptor:z)!
         shadowTex=Self.texture(d,4096,4096,.depth32Float)
+        dryFallback=Self.texture(d,1,1,.rgba16Float)
         let cube=MTLTextureDescriptor.textureCubeDescriptor(pixelFormat:.rgba16Float,size:384,mipmapped:false)
         cube.storageMode = .private
         cube.usage=[.renderTarget,.shaderRead]
@@ -173,6 +176,7 @@ final class Renderer {
             mainDepth=Self.texture(device,w,h,.depth32Float)
             refColor=Self.texture(device,max(w/2,1),max(h/2,1),.rgba16Float)
             refDepth=Self.texture(device,max(w/2,1),max(h/2,1),.depth32Float)
+            wetColor=nil;wetDepth=nil
             changed=true
         }
         if lastWeather != f.sun.w || lastReflection?.voyage != f.voyage {
@@ -210,9 +214,31 @@ final class Renderer {
             m.screen=F(Float(refColor.width),Float(refColor.height),1/Float(refColor.width),1/Float(refColor.height))
             renderScene(&m,cmd,refColor,refDepth,true)
         }
+        // A rain film reflects a different plane from the river or sea.
+        // Only render it near a wet paved terrace, at one ninth of the pixels.
+        if selected < 2 && f.options.w > 0.5 {
+            let floor:Float = selected == 1 ? 8.6 : (f.eye.z > 49 ? 12.15 : 2.15)
+            if f.eye.y > floor && f.eye.y < floor+12 {
+                if wetColor == nil {
+                    wetColor=Self.texture(device,max(1,w/3),max(1,h/3),.rgba16Float)
+                    wetDepth=Self.texture(device,max(1,w/3),max(1,h/3),.depth32Float)
+                }
+                if let color=wetColor, let depth=wetDepth {
+                    var m=f
+                    let sign=P(1,-1,1)
+                    setLens(&m,f.eye.xyz*sign+P(0,2*floor,0),f.forward.xyz*sign,
+                            f.right.xyz*sign,f.up.xyz*sign)
+                    m.sunColor.w=1+floor+0.055
+                    m.screen=F(Float(color.width),Float(color.height),1/Float(color.width),1/Float(color.height))
+                    renderScene(&m,cmd,color,depth,true)
+                    f.up.w=floor
+                }
+            }
+        }
         renderScene(&f,cmd,mainColor,mainDepth,false)
         let e=pass(cmd,target,nil);e.setRenderPipelineState(finish);bind(&f,e)
         e.setFragmentTexture(mainColor,index:0);e.setFragmentTexture(mainDepth,index:1)
+        e.setFragmentTexture(shadowTex,index:7)
         e.drawPrimitives(type:.triangle,vertexStart:0,vertexCount:3)
         e.endEncoding()
     }
@@ -223,6 +249,7 @@ final class Renderer {
         for (i,m) in maps.enumerated(){e.setFragmentTexture(m,index:i)}
         e.setFragmentTexture(shadowTex,index:7)
         e.setFragmentTexture(f.region.w<0 ? emptyCube:chamber,index:9)
+        e.setFragmentTexture(mirror ? dryFallback:(wetColor ?? dryFallback),index:10)
         meshDraw(e)
         if !mirror {
             e.setRenderPipelineState(foliage)
