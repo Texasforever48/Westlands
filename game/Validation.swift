@@ -1,0 +1,234 @@
+import Foundation
+import simd
+import AppKit
+
+func validationFrames(_ rt:Renderer,_ folder:URL)throws{
+    try FileManager.default.createDirectory(at:folder,withIntermediateDirectories:true)
+    let memory=TestSlot()
+    let game=Game(memory)
+    func shot(_ name:String,_ ui:Bool=true,_ w:Int=1440,_ h:Int=864) throws {
+        let f=game.frame(width:w,height:h)
+        let url=folder.appendingPathComponent(name+".png")
+        if ui{
+            try capture(rt,f,url){bounds in Pen(game,bounds).draw(f,captured:false)}
+        }else{try capture(rt,f,url)}
+    }
+    let trip=Game(TestSlot())
+    for i in Vista.all.indices{
+        let v=VistaTour(trip,start:i)
+        v.age=2;v.clock=2
+        trip.tour=v
+        let index=String(format:"%02d",i+1)
+        let f=trip.frame(width:2560,height:1440)
+        try capture(rt,f,folder.appendingPathComponent("View"+index+".png"))
+        if [0,5,10,11,12,15,16,20,23].contains(i){
+            let size=(i==5 || i==16) ? (790,495):(1600,960)
+            let overlay=trip.frame(width:size.0,height:size.1)
+            try capture(rt,overlay,folder.appendingPathComponent("Legend"+index+".png")){ Pen(trip,$0).draw(overlay,captured:true) }
+        }
+        trip.tour=nil
+    }
+    let origin=trip.walk.eye, hour=trip.weather, yaw=trip.walk.yaw
+    trip.keyDown(9);trip.tick(1)
+    guard let vt=trip.tour,vt.index==0 else{throw BootFailure("Cannot open views")}
+    trip.keyDown(123);trip.tick(0.2);trip.tick(0.34)
+    guard vt.index==23 && vt.fade==0 else{throw BootFailure("Plate wrap")}
+    trip.keyDown(11);trip.tick(0.2);trip.tick(0.34)
+    guard vt.index==11 else{throw BootFailure("Switch volumes")}
+    trip.keyDown(48);trip.turn(44,-94);trip.zoom(15);trip.keyDown(4)
+    guard vt.sky==1 && vt.yawOffset != 0 && vt.hidden && vt.zoom<0 else{throw BootFailure("Camera input")}
+    trip.keyDown(4);trip.keyDown(15)
+    guard vt.sky==0 && vt.yawOffset==0 && vt.zoom==0 else{throw BootFailure("Framing reset")}
+    trip.keyDown(49);trip.tick(9)
+    trip.keyDown(36);trip.tick(14)
+    guard vt.reading && vt.index==11 && vt.page==11 else{throw BootFailure("Clock ran while reading")}
+    for (w,h,i,name) in [(1660,1000,16,"RoadIndex"),(790,495,21,"RoadSmall"),(2060,940,12,"RoadWide"),(1660,1000,6,"Index"),(790,495,10,"SmallIndex"),(2080,930,1,"WideIndex"),(1200,1024,7,"TallIndex")]{
+        vt.point(i,true)
+        let pen=Pen(trip,CGSize(width:w,height:h))
+        for j in pen.volumeStart..<(pen.volumeStart+12){
+            let r=pen.plateArea(j)
+            guard pen.plateAt(NSPoint(x:r.midX,y:r.midY))==j, r.maxX<pen.spine,r.minY>0,
+                  Pen.prints[String(format:"View%02d",j+1)] != nil else{throw BootFailure("Index geometry")}
+        }
+        let f=trip.frame(width:w,height:h)
+        try capture(rt,f,folder.appendingPathComponent(name+".png")){ Pen(trip,$0).draw(f,captured:false) }
+    }
+    trip.keyDown(126);trip.keyDown(36);trip.tick(1)
+    guard !vt.reading && vt.index==6 else{throw BootFailure("Index did not jump")}
+    trip.tick(9.01);trip.tick(0.5)
+    guard vt.index==7 else{throw BootFailure("Automatic viewing")}
+    trip.keyDown(53)
+    guard trip.tour==nil && trip.walk.eye==origin && trip.weather==hour && trip.walk.yaw==yaw && trip.walk.stage==0 && trip.time==0 else{throw BootFailure("Tour modified journey")}
+    trip.reduceMotion=true
+    trip.keyDown(5);trip.keyDown(124);trip.keyDown(9)
+    guard trip.tour?.index==4 else{throw BootFailure("Wrong chapter")}
+    trip.keyDown(20);trip.keyDown(36);trip.keyDown(125);trip.keyDown(36)
+    guard trip.tour?.index==9 && trip.tour?.leafOpacity==0 else{throw BootFailure("Reduced motion")}
+    trip.keyDown(9)
+    guard trip.mapOpen && trip.card==1 && trip.paused else{throw BootFailure("Map selection")}
+    trip.keyDown(53)
+    trip.keyDown(11)
+    guard trip.tour?.index==12 else{throw BootFailure("Direct route")}
+    let arrival=trip.tour!.pose(reduce:true).0
+    trip.keyDown(8);trip.keyDown(13);trip.tick(0.35);trip.keys.remove(13)
+    guard trip.tour!.flying, distance(trip.tour!.pose(reduce:true).0,arrival)>0.35 else{throw BootFailure("Road flight")}
+    trip.keyDown(8)
+    guard !trip.tour!.flying && distance(trip.tour!.pose(reduce:true).0,arrival)<0.001 else{throw BootFailure("Road recenter")}
+    trip.keyDown(36);trip.keyDown(48)
+    guard trip.tour?.page==0 else{throw BootFailure("Contents tab")}
+    trip.keyDown(22);trip.keyDown(36)
+    guard trip.tour?.index==20 else{throw BootFailure("Sixth chapter")}
+    trip.keyDown(49)
+    for i in 1...24{
+        trip.tick(10.01)
+        guard trip.tour?.index==(20+i)%24 else{throw BootFailure("Automatic route")}
+    }
+    trip.keyDown(9)
+    guard trip.tour==nil && trip.region == .havens && trip.walk.eye==origin && trip.weather==hour && trip.walk.stage==0 else{throw BootFailure("Return from road")}
+    print("24 views, two volumes, shortcuts, automatic viewing and return validated")
+    try shot("Arrival")
+    try shot("West",false,2560,1440)
+    game.keyDown(53);try shot("Pause")
+    game.keyDown(48);try shot("Guide");game.keyDown(53)
+    guard !game.guide && game.paused else{throw BootFailure("Guide dismissal")}
+    game.choose(5);try shot("Restart",true,940,612);game.keyDown(53)
+    game.keyDown(5);try shot("WestChart",true,1800,1080)
+    game.keyDown(123);try shot("TowerChart",true,1440,810)
+    game.keyDown(123);try shot("SmallChart",true,790,495)
+    try shot("WideChart",true,2100,900)
+    for dims in [(790,495),(1024,768),(1440,900),(2100,900),(1920,1080)]{
+        let pen=Pen(game,CGSize(width:dims.0,height:dims.1))
+        let box=NSRect(x:0,y:0,width:dims.0,height:dims.1)
+        let spots=Region.allCases.map{pen.travelRect($0.rawValue)}
+        for site in Region.allCases{
+            let hit=spots[site.rawValue]
+            guard box.contains(hit),hit.minX>pen.spine,pen.mapAt(pen.pin(site))==site.rawValue,
+                  spots.filter({$0.intersects(hit)}).count==1,!pen.returnArea.intersects(hit)
+            else{throw BootFailure("Atlas hit bounds")}
+        }
+    }
+    game.keyDown(53)
+    game.keyDown(53)
+    guard game.region == .havens && !game.paused else{throw BootFailure("Closed map moved the player")}
+    game.weather=0
+    try shot("Morning",false,2560,1440)
+    func travel(_ x:Float,_ z:Float)throws{
+        let j=game.walk
+        let dest=SIMD2<Float>(x,z)
+        for _ in 0..<730{
+            let d=dest-SIMD2<Float>(j.eye.x,j.eye.z)
+            if length(d)<0.019 {game.keys.remove(13);return}
+            j.yaw=atan2(d.x,-d.y)
+            game.keys.insert(13)
+            game.tick(min(1/42,length(d)/4.86),fast:true)
+        }
+        throw BootFailure("Path blocked at \(j.eye)")
+    }
+    func advance(_ goal:Int)throws{
+        game.keyDown(14);game.keys.remove(14)
+        guard game.walk.stage==goal else{throw BootFailure("Interaction \(goal) failed")}
+    }
+    try travel(4.31,54.05);game.walk.pitch=0.26;try shot("Prompt",true,1024,640)
+    try advance(1)
+    let saved=Game(memory)
+    guard saved.walk.stage==1, saved.weather==0, abs(saved.walk.eye.x-4.31)<0.021 else{
+        throw BootFailure("Restore failed")
+    }
+    print("Save and restore validated using an isolated slot")
+    try travel(3.6,34);try travel(6.25,26.75);try advance(2)
+    try travel(2.35,26.1);try travel(3.08,22);try travel(4.69,16)
+    game.walk.yaw = -0.14;game.walk.pitch=0.04
+    try shot("Quay",false,2048,1280)
+    game.walk.pitch = -0.92
+    try shot("Stone",false)
+    try travel(5.57,10);try travel(5.76,6);try travel(5.50,0);try travel(5.204,-3)
+    try travel(4.57,-3.95);try advance(3)
+    game.walk.pitch=0.13;game.walk.yaw = .pi
+    try shot("QuayReturn")
+    try travel(5.204,-3);try travel(5.6,1);try travel(5.79,6);try travel(3.48,6)
+    try travel(1.38,6);try travel(0.12,6);try travel(-1.86,6)
+    game.weather=1;try advance(4)
+    game.tick(3);try shot("CastingOff")
+    let deck=game.sailing
+    game.keyDown(9);game.keyDown(20);game.tick(2);game.keyDown(53)
+    guard game.sailing==deck && game.aboard else{throw BootFailure("Tour changed the voyage")}
+    game.tick(19);try shot("Sailing",false,2048,1280)
+    game.tick(14);try shot("OpenSea")
+    game.tick(10)
+    guard !game.aboard && game.walk.stage==4 else{throw BootFailure("Closing sequence failed")}
+    for _ in 0..<60 { game.tick(1/60) }
+    guard game.arrivalFade==0,game.interact else{throw BootFailure("Return to deck failed")}
+    game.keyDown(15);game.keyDown(8)
+    game.flight=P(-17,96,116);game.walk.pitch = -0.43;game.walk.yaw=0.104
+    game.weather=0;try shot("Coast",false,1920,1080)
+    game.keyDown(8);game.weather=4;try shot("Stars",false,1920,1080)
+    game.weather=2;try shot("Mist",false)
+    game.weather=3;try shot("Rain",false)
+    game.keyDown(53);game.choose(5);game.choose(0)
+    guard game.walk.stage==4,game.paused else{throw BootFailure("Reset cancel failed")}
+    game.choose(5);game.choose(1)
+    guard game.walk.stage==0,!game.paused else{throw BootFailure("Reset failed")}
+    game.keyDown(19);game.tick(1.0);game.msgTime=0
+    try shot("Valley",false,2400,1440);game.keyDown(53);try shot("ValleyPause",true,1280,800);game.keyDown(53)
+    try travel(0,46);try travel(-1.66,27.5);try advance(1)
+    game.walk.yaw = -0.88;game.walk.pitch=0.157;try shot("Bridge",false,2048,1280)
+    game.walk.yaw=0.03;try shot("House",false,2048,1280)
+    try travel(0,11.3);try travel(-6.24,5.49);try advance(2)
+    try travel(0,4.75);try travel(0,3);try travel(1.61,-9.53);try advance(3)
+    try travel(0,-13.67);game.walk.yaw=0;game.walk.pitch=0.097
+    try shot("Archive",false,2048,1280)
+    try travel(0,-20.35);try advance(4);game.tick(1)
+    try shot("Book",false)
+    game.keyDown(5);try shot("Map");game.keyDown(53)
+    game.keyDown(18);game.tick(1);precondition(game.walk.stage==0)
+    game.keyDown(19);game.tick(1)
+    let recovered=Game(memory)
+    guard recovered.region == .valley && recovered.walk.stage==4 && recovered.weather==4 && abs(recovered.walk.eye.z+20.35)<0.1 else {throw BootFailure("Valley resume")}
+    print("Bridge, courtyard, stairway, book and independent saves verified")
+    game.keyDown(5);game.keyDown(124);game.keyDown(36);game.tick(1);game.msgTime=0
+    guard game.region == .tower && !game.paused && game.walk.stage==0 else{throw BootFailure("Map travel")}
+    try shot("Tower",false,2560,1440);game.keyDown(53);try shot("TowerPause",true,1120,760);game.keyDown(53)
+    game.flight=P(0,3.7,96);game.walk.pitch=0.462;game.fov=69
+    try shot("TowerCover",false,2000,1670)
+    game.flight=nil;game.fov=61
+    game.walk.yaw = .pi;game.walk.pitch=0.19;try shot("Gates",false)
+    try travel(-2.21,64.2);try advance(1)
+    game.walk.pitch=0.408;game.walk.yaw=0;try shot("Path",false)
+    try travel(2.43,41.64);try advance(2)
+    try travel(0,39.71);game.walk.pitch=0.47;game.walk.yaw=0;try shot("Ascent",false)
+    try travel(0,14);try travel(-2.05,10.76);try advance(3)
+    try travel(0,8.54);game.walk.pitch=0.161;game.walk.yaw=0
+    try shot("Hall",false,2400,1440)
+    try travel(0,0.4);game.walk.yaw = -1.47;game.walk.pitch=0.11;try shot("Study",false,1920,1080)
+    try travel(0,-3.6);game.walk.yaw=0;game.walk.pitch=0.132;try shot("Palantir",false,1920,1080)
+    try advance(4)
+    guard game.vision != nil else{throw BootFailure("Vision start")}
+    game.keyDown(9);game.keyDown(18);game.tick(6);game.keyDown(53)
+    guard game.vision==0 && game.walk.stage==4 else{throw BootFailure("Tour changed the vision")}
+    game.tick(5.5);try shot("FarWest",false)
+    game.tick(7);try shot("FarValley",false)
+    game.tick(7);try shot("FarTower",false,2400,1440)
+    game.tick(5);game.tick(1);try shot("Return")
+    guard game.vision==nil && game.interact else {throw BootFailure("Vision return")}
+    try advance(4);game.keyDown(14)
+    guard game.vision==nil && game.walk.stage==4 else {throw BootFailure("Vision skip")}
+    game.keyDown(15);game.tick(2)
+    try travel(0,78);try travel(10,78)
+    guard abs(game.walk.eye.y-3.64)<0.05 else{throw BootFailure("Meadow")}
+    try travel(0,78);try travel(0,98.5);try travel(0,105)
+    game.walk.pitch=0.32;game.walk.yaw=0;try shot("FromGate",false)
+    game.keyDown(18);game.tick(1);game.keyDown(20);game.tick(1)
+    let last=Game(memory)
+    guard last.region == .tower && last.walk.stage==4 && abs(last.walk.eye.z-105)<0.032 && last.cleared(.valley)==4 && last.cleared(.havens)==0 else {throw BootFailure("Tower save")}
+    print("Map, three seals, ascent, study, visions, meadow, individual progress and replay verified")
+    print("Walk, three lights, boarding, voyage, return and replay complete")
+}
+
+
+private final class TestSlot: UserDefaults {
+    private var entries:[String:Any]=[:]
+    override func set(_ value: Any?, forKey key:String){entries[key]=value}
+    override func set(_ value: Int, forKey key:String){entries[key]=value}
+    override func data(forKey key:String)->Data? {entries[key] as? Data}
+    override func integer(forKey key:String)->Int {entries[key] as? Int ?? 0}
+}
