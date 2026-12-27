@@ -30,7 +30,6 @@ final class GameView: MTKView, MTKViewDelegate {
     var photoRequested=false
     var commandError:String?
     var renderStateChanged=true
-    private var restingPage:Int?
     override var acceptsFirstResponder:Bool {true}
     override func acceptsFirstMouse(for event:NSEvent?) -> Bool{true}
     required init(coder:NSCoder){fatalError("GameView requires a Metal renderer")}
@@ -72,11 +71,12 @@ final class GameView: MTKView, MTKViewDelegate {
     func mtkView(_ view:MTKView,drawableSizeWillChange size:CGSize){renderStateChanged=true}
     func quietAudio(){audio?.update(x:0,y:0,z:0,weather:0,speed:0,wood:false,enabled:false)}
     func suspend(){
-        game.closeTour(resume:false);game.pause(true);game.keys.removeAll()
+        if game.tour != nil && !game.destinationsOpen {game.toggleDestinations()}
+        game.pause(true);game.keys.removeAll()
         quietAudio();leaf.silence();releaseMouse();game.save()
     }
     func captureMouse(){
-        guard !testing,!captured,!game.paused,game.tour?.reading != true,window?.isKeyWindow==true else{return}
+        guard !testing,!captured,!game.paused,window?.isKeyWindow==true else{return}
         if CGAssociateMouseAndMouseCursorPosition(0) == .success{
             decoupled=true;NSCursor.hide();captured=true
         }
@@ -88,50 +88,25 @@ final class GameView: MTKView, MTKViewDelegate {
     }
     override func keyDown(with event:NSEvent){
         if event.modifierFlags.contains(.command){super.keyDown(with:event);return}
-        if event.isARepeat && !game.paused && game.tour?.reading != true{return}
+        if event.isARepeat && !game.paused{return}
         if event.isARepeat && ![123,124,125,126,13,1,0,2].contains(event.keyCode){return}
         let paused=game.paused,weather=game.weather
-        let wasReading=game.tour?.reading==true
         game.keyDown(event.keyCode)
-        if wasReading && [48,11].contains(event.keyCode) {leaf.turnLeaf(game.mute)}
-        if wasReading != (game.tour?.reading==true){
-            if !testing{NSCursor.arrow.set()}
-            leaf.turnLeaf(game.mute)
-            if wasReading{captureMouse()}else{releaseMouse()}
-        }
         if !paused || !game.paused || weather != game.weather {renderStateChanged=true}
         hud.needsDisplay=true
     }
     override func keyUp(with event:NSEvent){game.keys.remove(event.keyCode)}
     override func mouseDown(with e:NSEvent){
         window?.makeFirstResponder(self)
-        if let v=game.tour,v.reading{
-            let p=convert(e.locationInWindow,from:nil)
-            let pen=Pen(game,bounds.size)
-            if let next=pen.volumeAt(p) {
-                if next != v.page/12{
-                    v.point(next*12,game.reduceMotion);leaf.turnLeaf(game.mute)
-                }
-                return
-            }
-            let i=pen.plateAt(p)
-            if let row=i {v.point(row,game.reduceMotion)}
-            guard i != nil || pen.printArea.contains(p) || pen.closeIndex.contains(p) else{return}
-            v.fold(accept:!pen.closeIndex.contains(p),reduce:game.reduceMotion)
-            leaf.turnLeaf(game.mute)
-            if !testing{NSCursor.arrow.set()}
-            captureMouse()
-            return
-        }
         if game.paused{
             let p=convert(e.locationInWindow,from:nil)
             let pen=Pen(game,bounds.size)
-            if pen.vistaButton.contains(p) && !game.guide && !game.confirm {game.beginTour();return}
-            if game.mapOpen{
-                if let i=pen.mapAt(p),let to=Region(rawValue:i){game.travel(to);renderStateChanged=true}
-                else if pen.returnArea.contains(p){game.openMap()}
-                else if pen.mapGo.contains(p),let to=Region(rawValue:game.card){game.travel(to);renderStateChanged=true}
-                hud.needsDisplay=true;return
+            if game.destinationsOpen{
+                if let target=pen.destinationAt(p){game.visit(target)}
+                else if pen.returnArea.contains(p){game.toggleDestinations()}
+                else if pen.visitArea.contains(p) || pen.previewArea.contains(p){game.visit(game.selection)}
+                hud.needsDisplay=true
+                return
             }
             if pen.guideArea.contains(p) && !game.confirm {game.guide.toggle()}
             else if p.x>pen.spine && p.x<pen.spine+166*pen.scribe && pen.guideArea.minY...pen.guideArea.maxY ~= p.y {game.keyDown(53)}
@@ -147,29 +122,25 @@ final class GameView: MTKView, MTKViewDelegate {
         if !game.paused{game.turn(Float(e.deltaX),Float(e.deltaY))}
     }
     override func mouseMoved(with e:NSEvent){
-        if let v=game.tour,v.reading{
-            let p=convert(e.locationInWindow,from:nil)
-            let pen=Pen(game,bounds.size)
-            let row=pen.plateAt(p)
-            if let i=row {v.point(i,game.reduceMotion)}
-            let active=row != nil || pen.volumeAt(p) != nil || pen.printArea.contains(p) || pen.closeIndex.contains(p)
-            if !testing{(active ? NSCursor.pointingHand:NSCursor.arrow).set()}
-            return
-        }
         if game.paused{
             let pen=Pen(game,bounds.size)
             let p=convert(e.locationInWindow,from:nil)
-            let i=game.mapOpen ? pen.mapAt(p):pen.menuAt(p)
-            let hand = game.mapOpen ? pen.mapGo.contains(p) || pen.returnArea.contains(p) :
-                (pen.guideArea.contains(p) && !game.confirm) || (p.x>pen.spine && p.x<pen.spine+166*pen.scribe && pen.guideArea.minY...pen.guideArea.maxY ~= p.y)
-            if !testing {(hand || i != nil || (pen.vistaButton.contains(p) && !game.confirm && !game.guide) ? NSCursor.pointingHand:NSCursor.arrow).set()}
-            if let i=i {
-                if game.mapOpen { game.card=i }else { game.menuRow=i }
+            let active:Bool
+            if game.destinationsOpen {
+                let choice=pen.destinationAt(p)
+                if let target=choice {game.selection=target}
+                active=choice != nil || pen.visitArea.contains(p) || pen.previewArea.contains(p) || pen.returnArea.contains(p)
+            }else{
+                let row=pen.menuAt(p)
+                if let i=row {game.menuRow=i}
+                active=row != nil || (pen.guideArea.contains(p) && !game.confirm)
+                    || (p.x>pen.spine && p.x<pen.spine+166*pen.scribe && pen.guideArea.minY...pen.guideArea.maxY ~= p.y)
             }
+            if !testing {(active ? NSCursor.pointingHand:NSCursor.arrow).set()}
         }else if captured{game.turn(Float(e.deltaX),Float(e.deltaY))}
     }
     override func scrollWheel(with event:NSEvent){
-        guard game.paused || game.tour?.reading==true else{game.zoom(Float(event.scrollingDeltaY)*(event.hasPreciseScrollingDeltas ? 0.32:2.8));return}
+        guard game.paused else{game.zoom(Float(event.scrollingDeltaY)*(event.hasPreciseScrollingDeltas ? 0.32:2.8));return}
         guard event.momentumPhase.isEmpty else{return}
         stepInMenu(deltaX:event.scrollingDeltaX,deltaY:event.scrollingDeltaY,time:event.timestamp,
                    trackpad:event.hasPreciseScrollingDeltas,began:event.phase == .began)
@@ -181,7 +152,11 @@ final class GameView: MTKView, MTKViewDelegate {
         if delta*scrollStep<0{scrollStep=0}
         scrollStep+=delta
         if abs(scrollStep)>=(trackpad ? 36:1) && time-lastStep>0.095 {
-            game.keyDown(scrollStep<0 ? 125:126)
+            if game.destinationsOpen && abs(deltaX)>abs(deltaY){
+                game.keyDown(scrollStep<0 ? 124:123)
+            }else{
+                game.keyDown(scrollStep<0 ? 125:126)
+            }
             lastStep=time;scrollStep=0
         }
     }
@@ -215,15 +190,6 @@ final class GameView: MTKView, MTKViewDelegate {
         }
         if game.paused && !renderStateChanged { return }
         game.tick(dt,fast:NSEvent.modifierFlags.contains(.shift))
-        // An opaque index needs no geometry passes behind the paper. Redraw
-        // the type only while the selection moves or the window is resized.
-        if let v=game.tour,v.reading,v.leafOpacity==1,!photoRequested {
-            if restingPage != v.page || v.ink<1 || renderStateChanged {hud.needsDisplay=true}
-            restingPage=v.ink==1 ? v.page:nil
-            renderStateChanged=false
-            return
-        }
-        restingPage=nil
         let player=game.walk
         let pos=game.tour?.pose(reduce:game.reduceMotion)
         let p=pos?.0 ?? game.flight ?? player.eye
@@ -411,43 +377,46 @@ extension GameView {
         let go=menu.menuRect(7)
         mouse(NSPoint(x:go.midX,y:go.midY),true)
         paint(1.61);paint(2.05)
-        guard game.mapOpen && game.paused && game.card==key.rawValue else{return false}
+        guard game.destinationsOpen && game.paused && game.selection == .journey(key) else{return false}
         let chart=Pen(game,safe)
-        let place=chart.pin(.valley)
+        func midpoint(_ r:NSRect)->NSPoint {NSPoint(x:r.midX,y:r.midY)}
+        let place=midpoint(chart.destinationRect(.journey(.valley)))
         mouse(place,false);paint(2.15);paint(2.46)
-        guard game.card==1 && game.region==key && !leaf.moving else{return false}
+        guard game.selection == .journey(.valley) && game.region==key && !leaf.moving else{return false}
         stepInMenu(deltaX:-1,deltaY:0,time:now+2.47,trackpad:false,began:false)
         paint(2.48,true)
-        guard game.card==2 && !leaf.moving else{return false}
+        guard game.selection == .journey(.tower) && !leaf.moving else{return false}
         game.keyDown(53);paint(2.9,true)
-        guard !game.mapOpen && game.paused && game.menuRow==7 else{return false}
+        guard !game.destinationsOpen && game.paused && game.menuRow==7 else{return false}
         game.keyDown(5);paint(3.1)
         mouse(place,true);paint(3.25);paint(3.65)
         guard game.region == .valley && !game.paused && !leaf.visible && !leaf.moving && leaf.root.opacity==0 else{return false}
         game.keyDown(5);game.keyDown(123);paint(3.8,true)
-        mouse(NSPoint(x:chart.mapGo.midX,y:chart.mapGo.midY),true);paint(3.91,true)
-        game.keyDown(53)
-        mouse(NSPoint(x:menu.vistaButton.midX,y:menu.vistaButton.midY),false)
-        mouse(NSPoint(x:menu.vistaButton.midX,y:menu.vistaButton.midY),true)
-        guard let v=game.tour,!game.paused else{return false}
-        game.keyDown(36)
-        let second=menu.volumeRect(1)
-        mouse(NSPoint(x:second.midX,y:second.midY),true)
-        guard v.page==12 else{return false}
-        let plate=menu.plateArea(10)
-        let center=NSPoint(x:plate.midX,y:plate.midY)
-        mouse(center,false);game.tick(0.3)
-        guard v.reading && v.page==22 else{return false}
-        let before=count
-        draw();draw()
-        guard count==before && restingPage==22 else{return false}
-        mouse(center,true)
-        guard v.index==22 && !v.reading else{return false}
-        game.keyDown(53);game.keyDown(5)
-        let r=Pen(game,safe).vistaButton
-        mouse(NSPoint(x:r.midX,y:r.midY),true)
-        guard game.tour?.returnToMap==true else{return false}
-        game.keyDown(53);game.keyDown(53);game.keyDown(53)
+        mouse(midpoint(chart.visitArea),true);paint(3.91,true)
+        guard game.region==key && !game.paused else{return false}
+
+        // One pointer click per view, including a visit across the two former volumes.
+        game.keyDown(5)
+        for i in Vista.all.indices {
+            let p=midpoint(chart.destinationRect(.view(i)))
+            mouse(p,false)
+            guard game.paused && game.selection == .view(i) else{return false}
+            mouse(p,true)
+            guard !game.paused && game.tour?.index==i else{return false}
+            game.keyDown(36)
+            guard game.destinationsOpen && game.selection == .view(i) else{return false}
+        }
+        mouse(midpoint(chart.returnArea),true)
+        guard !game.paused && game.tour?.index==23 else{return false}
+        game.keyDown(5)
+        mouse(midpoint(chart.destinationRect(.view(1))),false)
+        mouse(midpoint(chart.previewArea),true)
+        guard game.tour?.index==1 && !game.paused else{return false}
+        game.keyDown(5)
+        mouse(midpoint(chart.destinationRect(.journey(.tower))),true)
+        guard game.region == .tower && game.tour==nil && !game.paused else{return false}
+        game.keyDown(5)
+        mouse(midpoint(chart.destinationRect(.journey(key))),true)
         return game.region==key && !game.paused && game.tour==nil
     }
 }

@@ -1,8 +1,8 @@
 # Westlands Atlas
 
-**[GitHub Packages · 2.4.2](https://github.com/Texasforever48/Westlands/packages/3494867)** &nbsp; · &nbsp; Two volumes &nbsp; · &nbsp; Six chapters &nbsp; · &nbsp; Twenty-four plates
+**[GitHub Packages · 2.4.3](https://github.com/Texasforever48/Westlands/packages/3494867)** &nbsp; · &nbsp; Two volumes &nbsp; · &nbsp; Six chapters &nbsp; · &nbsp; Twenty-four plates
 
-[Download the plates and catalogue](https://github.com/Texasforever48/Westlands/releases/download/v2.4.2/Westlands-Atlas-2.4.2.zip) &nbsp; · &nbsp; [Read the bilingual book](https://github.com/Texasforever48/Westlands/releases/download/v2.4.2/Westlands-Atlas-2.4.2.pdf) &nbsp; · &nbsp; [View the release](https://github.com/Texasforever48/Westlands/releases/tag/v2.4.2)
+[Download the plates and catalogue](https://github.com/Texasforever48/Westlands/releases/download/v2.4.3/Westlands-Atlas-2.4.3.zip) &nbsp; · &nbsp; [Read the bilingual book](https://github.com/Texasforever48/Westlands/releases/download/v2.4.3/Westlands-Atlas-2.4.3.pdf) &nbsp; · &nbsp; [View the release](https://github.com/Texasforever48/Westlands/releases/tag/v2.4.3)
 
 | I. The Grey Havens | II. Rivendell | III. Orthanc |
 | :---: | :---: | :---: |
@@ -49,7 +49,7 @@ The release ZIP and the Maven artifact contain the same bytes. For a one-off dow
   <dependency>
     <groupId>io.github.texasforever48</groupId>
     <artifactId>westlands-atlas</artifactId>
-    <version>2.4.2</version>
+    <version>2.4.3</version>
     <type>zip</type>
   </dependency>
 </dependencies>
@@ -57,8 +57,8 @@ The release ZIP and the Maven artifact contain the same bytes. For a one-off dow
 
 ## Verify a download
 
-Place [SHA256SUMS.txt](https://github.com/Texasforever48/Westlands/releases/download/v2.4.2/SHA256SUMS.txt) beside the downloaded ZIP. On macOS, run the following in that directory.
+Place [SHA256SUMS.txt](https://github.com/Texasforever48/Westlands/releases/download/v2.4.3/SHA256SUMS.txt) beside the downloaded ZIP. On macOS, run the following in that directory.
 
 ```sh
-grep '  Westlands-Atlas-2.4.2.zip$' SHA256SUMS.txt | shasum -a 256 -c -
+grep '  Westlands-Atlas-2.4.3.zip$' SHA256SUMS.txt | shasum -a 256 -c -
 ```

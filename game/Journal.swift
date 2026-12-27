@@ -32,7 +32,7 @@ extension Pen {
                 let guideWidth=write("A Traveller’s Guide",0,182,34,umber,0.5,8,.initial)
                 for side:CGFloat in [-1,1]{penStroke((guideWidth/2+22)*side,182,94*side,cinnabar)}
                 write(game.english ? "KEYS AND CONTROLS":"A TRAVELLER’S GUIDE",0,139,14,cinnabar,0.5,3.4,.caps)
-                let entries=[("Walk","W A S D"),("Run","Shift"),("Look around","Mouse / Arrows"),("Zoom","Scroll"),("Interact","E"),("Map","G"),("Quick travel","1   2   3"),("Change weather","Tab"),("Ambience","M"),("Toggle flight","C"),("Descend / Rise","Q  /  E"),("Return to start","R"),("Hide interface","H"),("Photograph","P"),("Full Screen","F"),("Pause / Back","Esc")]
+                let entries=[("Walk","W A S D"),("Run","Shift"),("Look around","Mouse / Arrows"),("Zoom","Scroll"),("Interact","E"),("Destinations","G"),("Quick travel","1   2   3"),("Change weather","Tab"),("Ambience","M"),("Toggle flight","C"),("Descend / Rise","Q  /  E"),("Return to start","R"),("Hide interface","H"),("Photograph","P"),("Full Screen","F"),("Pause / Back","Esc")]
                 rule(0,84,0,-239,col,0.8)
                 for (i,pair) in entries.enumerated(){
                     let x:CGFloat=i<8 ? -329:37
@@ -41,7 +41,7 @@ extension Pen {
                     write(pair.1,x+291,y,19,cinnabar,1,0.5,pair.1=="Mouse / Arrows" || pair.1=="Scroll" ? .title:.caps)
                     if i%8 != 7{rule(x,y-21,x+291,y-21,col.withAlphaComponent(0.34),0.73)}
                 }
-                write("V opens the first volume, B the second. Press Return for the index and Tab to change volumes.",0,-298,17,umber,0.5,1,.text,limit:710)
+                write("Press G to see every destination. Click a name or use the arrow keys and Return.",0,-298,17,umber,0.5,1,.text,limit:710)
             }
         }else{
             // No frosted overlay. Leave the live view completely exposed above
@@ -101,7 +101,6 @@ extension Pen {
                 write(line,0,114,21,ivory,0.5,1.5,.title,shadow:true,limit:740)
             }
         }
-        vistaLink(false)
         let c=game.guide ? umber:gilt
         write("Esc   Back",spine+50*s,guideArea.midY,16*s,c,0,1*s,.title,shadow:!game.guide)
         if !game.confirm {write(game.guide ? "Tab   Close Guide":"Tab   Controls",guideArea.midX,guideArea.midY,16*s,c,0.5,1*s,.title,shadow:!game.guide)}

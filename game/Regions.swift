@@ -1,6 +1,18 @@
 import Foundation
 import simd
 
+enum Imladris {
+    static let centre:Float = -6
+    static let floor:Float = 15.84
+    static func offset(_ z:Float)->Float {
+        if z>12 && z<46 {
+            let bend=sin(.pi*(z-12)/34)
+            return 3.4*bend*bend
+        }
+        return centre*min(1,max(0,(3-z)/11))
+    }
+}
+
 enum Region:Int, CaseIterable {
     case havens, valley, tower
     var title:String { ["The Grey Havens","Rivendell","Orthanc"][rawValue] }
@@ -19,7 +31,8 @@ enum Region:Int, CaseIterable {
         switch self{
         case .havens: return [P(5.43,15.42917,53),P(7.1,4.9436,25.72),P(3.9948,4.9436,-5.19),P(-1.86,3.16,6)]
         case .tower:return [P(-3.78,3.983,64),P(3.82,3.983,41.2),P(-3.41,13.983,10.52),P(0,14,-5.5)]
-        case .valley:return [P(-2.89,13.009,27.5),P(-7.26,10.77,5.08),P(2.85,14.67,-9.56),P(0,13.97,-21.67)]
+        case .valley:return [P(Imladris.offset(27.5)-2.89,13.009,27.5),P(-7.26,10.77,5.08),
+                             P(-3.15,17.87,-9.56),P(-6,17.17,-21.67)]
         }
     }
 }
@@ -27,25 +40,33 @@ enum Region:Int, CaseIterable {
 extension Journey {
     func valleySurface(_ p:SIMD2<Float>)->Float?{
         let x=p.x,z=p.y,a=abs(x)
+        // A continuous walking surface follows the tread noses to the east gallery.
+        if x>=15 && x<=42.1 && abs(z-9.25)<1.05 {
+            return 8.61+5.65*min(1,max(0,(x-15.65)/9.95))
+        }
         if z>=46 && z<=63.47 && a<16.33{
             if z<46.52 && a>2.55{return nil}
             if hypot(x+8,z-50)<2.54 || hypot(x-8,z-49)<2.54 || hypot(a-12.9,z-60)<2.39{return nil}
             return 8.61
         }
-        if z>12 && z<46 && a<2.52{return 8.6+2.2*sin(.pi*(z-12)/34)}
+        let local=x-Imladris.offset(z)
+        if z>12 && z<46 && abs(local)<2.52{return 8.6+2.2*sin(.pi*(z-12)/34)}
         if z<=12 && z>=3 && a<15.42{
             if z>11.47 && a>2.55{return nil}
             if hypot(x+9.8,z-4)<2.8 || hypot(x-10,z-5.6)<2.35 || hypot(x+7.26,z-5.08)<0.54{return nil}
             if hypot(a-4.29,z-3.18)<0.59{return nil}
             return 8.61
         }
-        if z<3 && z > -8 && a<=3.56{return 8.6+4*(3-z)/11}
-        if z <= -8 && z >= -21.84 && a<6.84{
-            if z > -8.83 && a>3.56{return nil}
-            if z < -20.64 && a<1.36{return nil}
-            if hypot(x-2.85,z+9.56)<0.54{return nil}
-            for k:Float in [-8.24,-12.17,-16.10,-20.03] {if hypot(a-4.93,z-k)<0.72{return nil}}
-            return 12.64
+        if z<3 && z > -8 && abs(local)<=3.42{
+            if z < -7.21 && abs(local)>1.66{return nil}
+            return 8.6+7.2*(3-z)/11
+        }
+        if z <= -8 && z >= -21.84 && abs(local)<6.84{
+            if z > -8.83 && abs(local)>1.66{return nil}
+            if z < -20.64 && abs(local)<1.36{return nil}
+            if hypot(local-2.85,z+9.56)<0.54{return nil}
+            for k:Float in [-11.62,-16,-20.38] {if hypot(abs(local)-5.23,z-k)<0.72{return nil}}
+            return Imladris.floor
         }
         return nil
     }
@@ -84,11 +105,17 @@ extension Journey {
             return goals[stage]
         }
         if z>46.7 && (abs(x)>2.45 || z>56){return P(0,9.56,46.29)}
+        if x>15.3 && z<11{return P(14,9.54,9.25)}
+        if stage<2 && z < -8.61{return P(-6,16.74,-8.3)}
+        if stage<2 && z<3{return P(0,9.54,3.4)}
         if stage==0 && z<11.17{return P(0,9.5,11.5)}
-        if stage>0 && z>12.65{return P(0,9.56,11.41)}
+        if stage>0 && z>12.65{
+            let next=max(11.4,z-5.5)
+            return P(Imladris.offset(next),9.56+2.2*sin(.pi*(next-12)/34),next)
+        }
         if stage==1 && z>9.5 {return P(-1.18,9.73,8.98)}
         if stage>=2 && z>=3 && abs(x)>3.35{return P(0,9.54,4.8)}
-        if stage>=2 && z>3.29{return P(0,13.6,-8.25)}
+        if stage>=2 && z > -8.5{return P(-6,16.8,-8.79)}
         return goals[stage]
     }
 }

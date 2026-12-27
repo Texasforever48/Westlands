@@ -49,7 +49,7 @@ def courses(bounds, cap, start):
     rng = random.Random(round((z + 120) * 1000))
     left, right = x-width/2-lip, x+width/2+lip
     front, back = z-depth/2-lip, z+depth/2+lip
-    rows = round((back-front)/.64)
+    rows = max(1, round((back-front)/.64))
     course = (back-front)/rows
     corners = cap['p'][:, (0,2)]
     colours = cap['color'][:, :3].astype(float)
@@ -106,8 +106,11 @@ def finish(name, write):
     w, h, d = (hi - lo).T
     keep = np.ones(len(faces), dtype=bool)
     plazas = []
+    upper = name == 'Valley' and np.any(vertices['tag'][:, 2] == 72)
     for bounds in TERRACES[name]:
         cx, cz, height, width, depth, lip = bounds
+        if upper and cz == -16.12:
+            cx, height = -6, 15.8
         level = (abs(x - cx) < .0001) & (abs(z - cz) < .0001) & (abs(y - height) < .0001) & (h < .0001)
         base = level & (abs(w - width) < .0001) & (abs(d - depth) < .0001)
         tiled = cz in (32,65,55,2)
@@ -128,7 +131,8 @@ def finish(name, write):
     tags = vertices['tag'][faces[:, 0]]
     if name == 'Valley':
         # The individual stones stop at the inlaid margins of the bridge.
-        blocks = ((z > 12) & (z < 46) & (abs(x) < 2.29) &
+        centre = 3.4*np.sin(np.pi*(z-12)/34)**2 if upper else 0
+        blocks = ((z > 12) & (z < 46) & (abs(x-centre) < 2.30) &
                   (abs(d - .472) < .001) & (w > .1) & (w < 2.4) &
                   (abs(y - (8.6 + 2.2*np.sin(np.pi*(z - 12)/34))) < .003))
     else:

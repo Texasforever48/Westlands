@@ -52,6 +52,9 @@ extension Pen {
         let fade=CGFloat(1-ease((t-7.1)/1.46))
         let intro=CGFloat(1-ease((t-10.65)/1.35))
         let edge=44*s
+        if game.aboard || game.inFlight || game.vision != nil {
+            write("G  Destinations",w-edge,74*s,16*s,gilt,1,0.91*s,.title,shadow:true)
+        }
         if game.aboard || game.vision != nil {
             shadowEdge(NSRect(x:0,y:0,width:w,height:s*143),false,0.58)
             if let time=game.sailing {
@@ -119,7 +122,7 @@ extension Pen {
                     write(captured ? "W A S D  Walk      Mouse  Look":"W A S D  Walk      Click to look around",w-edge,80*s,15.5*s,ivory,1,0.6*s,.title,shadow:true)
                 }
             }
-            write("V  Atlas      B  Far Afield      G  Map      Esc  Journal",w-edge,48*s,16*s,gilt,1,0.91*s,.title,shadow:true)
+            write("G  Destinations      Esc  Journal",w-edge,48*s,16*s,gilt,1,0.91*s,.title,shadow:true)
         }
         if game.msgTime>0 {
             let opacity=game.reduceMotion ? 1:CGFloat(min(ease(game.msgTime*2.17),ease((game.messageLife-game.msgTime)*6)))

@@ -37,6 +37,12 @@ float3 air(float3 rgb,float3 p,constant Frame &u) {
  float3 vale=mix(u.fog.xyz,float3(.997,.591,.279),powr(path,21.f)*dusk*.74);
  float nearFog=1-exp(-max(0.f,d-7)*u.fog.w*(.72+.45*exp(-max(.0f,p.y)*.035)));
  float farFog=smoothstep(205.f,555.f,d);
+ if(u.region.x==1){
+  // Cool suspended spray gathers in the gorge below the bridge deck.
+  float pool=smoothstep(12.f,61.f,d)*(1-smoothstep(.3f,11.f,p.y));
+  nearFog=1-(1-nearFog*.74)*(1-.255*pool);
+  vale=mix(vale,float3(.59,.68,.75),pool*.63*(1-u.options.y));
+ }
  if((u.region.x>1.5 && u.region.x<2.5)){
   // The band of cool air trapped in the foothills separates the near stone
   // from the receding valley, even looking down from the pinnacles.
@@ -182,6 +188,85 @@ float2 compassRose(float2 q,float2 dx,float2 dy,float grain,float detail,float r
  return float2(cover*(1-enamel),cover);
 }
 
+// Fold the local angle into a single sector. Widths are measured on the
+// unfolded surface so the angular seam never changes the filter footprint.
+float2 sectorPoint(float angle,float count,float radius){
+ float step=6.28318530718/count;
+ float local=angle-round(angle/step)*step;
+ return radius*float2(cos(local),sin(local));
+}
+
+// The four patterns keep the dimensions of the original metalwork in metres.
+// Each sample resolves to one finish, even at crossings of leaves and rings.
+float inlandDial(int motif,float2 q,float2 dx,float2 dy,float grain,float wear,float2 marks,
+                 thread float3 &base,thread float3 &n,thread float &rough,thread float3 &glint){
+ float r=length(q);
+ float2 radial=q/max(.0001f,r),tangent=float2(-radial.y,radial.x);
+ float a=atan2(q.y,q.x);
+ float wr=max(.0005f,.72*(abs(dot(radial,dx))+abs(dot(radial,dy))));
+ float wt=max(.0005f,.72*(abs(dot(tangent,dx))+abs(dot(tangent,dy))));
+ float ring=0,ray=0,trim=0,vein=0;
+ float3 metal=float3(.276,.146,.041),accent=float3(.022,.11,.108);
+ float split=0;
+ if(motif==1){
+  // The ten double leaves around the golden tree.
+  float2 s=sectorPoint(a-1.57079633,10,r);
+  float reach=cos(5*(a-1.57079633))>0?3.074:2.567;
+  ring=inlayBand(r,3.214,3.27,wr)+inlayBand(r,3.051,3.107,wr)+
+       inlayBand(r,2.201,2.256,wr)+inlayBand(r,.631,.687,wr);
+  ray=kite(s,.239,1.243,reach,.219,wt);
+  float phase=saturate((s.x-.696)/(reach-.696));
+  float edge=.182+.251*sin(3.14159*phase)-.139*phase;
+  vein=inlayBand(abs(s.y)-edge,-.016,.016,wt)*inlayBand(s.x,.694,reach,wr);
+  trim=1-inlayEdge(r-.257,wr);
+  split=s.y;
+ }else if(motif==2){
+  // Sixteen looped leaves fitted to the curved deck of the Bruinen bridge.
+  float2 s=sectorPoint(a,16,r);
+  ring=inlayBand(r,1.101,1.238,wr)+inlayBand(r,.926,.941,wr);
+  trim=inlayBand(r,1.127,1.195,wr);
+  ray=kite(s,0,.174,cos(8*a)>0?1.092:.773,.035,wt);
+  float phase=saturate((r-.286)/.589);
+  float curve=abs(s.y)-r*.115*sin(phase*3.14159);
+  vein=inlayBand(curve,-.019*r,.019*r,wt)*inlayBand(r,.286,.875,wr);
+  split=s.y;
+ }else if(motif==3){
+  // The green ribbons and eight-pointed stars in the Hall of Books.
+  float2 s=sectorPoint(a,8,r);
+  ring=inlayBand(r,1.148,1.184,wr);
+  trim=inlayBand(r,1.282,1.351,wr);
+  ray=kite(s,.126,.312,1.096,.128,wt);
+  split=s.y;
+ }else{
+  // A nickel calendar dial with 64 divisions beneath the Seeing-stone.
+  float2 s=sectorPoint(a,32,r);
+  ring=inlayBand(r,2.707,2.754,wr)+inlayBand(r,2.876,2.913,wr)+
+       inlayBand(r,3.47,3.554,wr)+inlayBand(r,4.22,4.283,wr);
+  trim=inlayBand(r,1.36,1.452,wr)+inlayBand(r,3.61,3.647,wr);
+  float major=cos(16*a);
+  ray=kite(s,1.496,1.76,major>0?2.662:2.191,.162,wt);
+  float tick=sectorPoint(a,64,r).y;
+  vein=inlayBand(tick,-.03,.03,wt)*inlayBand(r,2.977,cos(16*a)>.92?3.42:3.211,wr);
+  float spike=kite(s,3.717,3.824,4.138,.28,max(wt,wr));
+  trim=max(trim,spike*inlayEdge(s.y,wt));
+  ray=max(ray,spike);
+  metal=float3(.207,.248,.308);accent=float3(.304,.162,.055);
+  split=s.y;
+ }
+ float cover=saturate(max(max(ray,ring),max(vein,trim)));
+ float facet=inlayEdge(split,wt)-.5;
+ float3 tone=mix(metal,accent,saturate(trim/max(.001f,cover)));
+ float rub=.68+.37*grain+.44*wear+.53*facet*ray;
+ float3 specular=motif==4?float3(.36,.404,.47):float3(.531,.35,.134);
+ if(motif!=4)specular=mix(specular,float3(.053,.103,.102),trim);
+ base=mix(base,tone*rub,cover);
+ glint=mix(glint,specular*rub,cover);
+ rough=mix(rough,.387+.115*(1.-grain)+.18*(.35-wear),cover);
+ float2 tilt=marks*.055+tangent*(facet*.073*ray);
+ n=normalize(mix(n,normalize(float3(tilt.x,1,tilt.y)),cover));
+ return cover;
+}
+
 fragment float4 coastFS(Surf v [[stage_in]],constant Frame &u [[buffer(1)]],
  texture2d<float> marble [[texture(0)]],texture2d<float> marbleN [[texture(1)]],texture2d<float> marbleR [[texture(2)]],
  texture2d<float> rockD [[texture(3)]],texture2d<float> rockN [[texture(4)]],texture2d<float> oakD [[texture(5)]],texture2d<float> oakN [[texture(6)]],
@@ -215,6 +300,9 @@ fragment float4 coastFS(Surf v [[stage_in]],constant Frame &u [[buffer(1)]],
   float coal=fb(w+fb(w*1.42+.17*t)*1.43);
   float seam=abs(fb(w*2.12+coal+float2(0,t*.27))-.48);
   float lava=.16+2.2*smoothstep(.29f,.64f,coal)+1.83*exp(-seam*38);
+  float skin=fb(w*.67+float2(coal,t*.12));
+  float crust=smoothstep(.47f,.69f,skin)*(1-exp(-seam*29));
+  lava*=1-.95*crust;
   return float4(air(float3(1.89,.119,.009)*lava+float3(.66,.41,.044)*max(lava-2.3f,0.f),p,u),1);
  }
  if(kind==146){
@@ -253,6 +341,13 @@ fragment float4 coastFS(Surf v [[stage_in]],constant Frame &u [[buffer(1)]],
   float spume=fb(w*float2(4.32,1.39)+soft*1.34+t*.42);
   float weight=saturate(.7*ribbons+.74*spume+.62*soft-.57);
   float3 water=mix(float3(.08,.245,.295),float3(1.18,1.325,1.352),weight);
+  if(kind==171 && u.region.x==1){
+   float plume=fb(float2(p.x*.81+p.z*.18,p.y*.13+t*.84)+soft*.33);
+   float lace=fb(float2(p.x*6.2+p.z*.27,p.y*.75+t*5.4)+.36*plume);
+   float froth=saturate(.19+.55*plume+.46*lace+.32*(weight-.62));
+   froth+=.18*(1-smoothstep(.8f,5.f,p.y));
+   water=mix(float3(.116,.19,.235),float3(.99,1.11,1.19),saturate(froth));
+  }
   if(kind==190)water=mix(float3(.38,.62,.68),float3(1.24),weight);
   if(kind==180)water=float3(.061,.246,.274)*(.44+weight);
   water*=mix(float3(.91,.95,1),float3(.13,.24,.42),night)*(.62+.41*sunlight(p,geom,u,sh));
@@ -269,36 +364,60 @@ fragment float4 coastFS(Surf v [[stage_in]],constant Frame &u [[buffer(1)]],
      ((p.z>=-3 && p.z<25.564 && abs(p.x-5.8+.0093*sq(p.z-5))<3.28) ||
       (p.z<=-3 && length(p.xz-float2(5.2048,-3))<3.32));
  bool westStairs=coast && built && abs(p.x)<5.434 && p.z>33.96 && p.z<=53.01 && p.y>=2.14;
- bool bridge=valley && p.z>12 && p.z<46 && abs(p.x)<3.21 &&
+ float deckX=valley ? p.x-3.4*sq(sin((p.z-12)*.09239978)):p.x;
+ bool bridge=valley && p.z>12 && p.z<46 && abs(deckX)<3.21 &&
      abs(p.y-8.6-2.2*sin((p.z-12)*.09239978))<.05;
  bool flagstone=westStairs||quay||bridge;
  bool stonePath=flagstone || (ground && ((coast && built && (abs(p.y-2.144)<.016 || abs(p.y-12.15)<.038)) ||
-     (valley && kind==0 && (abs(p.y-8.60)<.016 || abs(p.y-12.62)<.031 ||
-      (abs(p.x)<4.17 && p.z<=3.02 && p.z>=-8.05 && p.y>8.59 && p.y<12.66)))));
+     (valley && kind==0 && (abs(p.y-8.60)<.016 || abs(p.y-15.82)<.031 ||
+      (abs(p.x+(3-p.z)*6/11)<4.17 && p.z<=3.02 && p.z>=-8.05 && p.y>8.59 && p.y<15.86)))));
  float3 rest=p;
  if(v.tag.z>.142&&v.tag.z<.18)rest.z+=u.voyage.x;
  float2 uv=ground?rest.xz:(abs(geom.z)>.62?rest.xy:rest.zy);
  float2 tc=uv;
+ float footprint=max(length(dp),length(dq));
+ float closeDetail=1-smoothstep(.012f,.092f,footprint);
  float nearFade=1-smoothstep(8.f,83.f,dist);
  float detail=fb(uv*1.23+.15*fb(uv*1.61));
  float grain=fb(uv*8.73+.42*detail);
  float2 bump=0;float rough=.79, relief=0, film=0;
  float lamp=v.tag.r;
  float3 glint=float3(.032);
- if(u.region.x>.5&&u.region.x<1.5 && abs(p.x)<.85 && abs(p.z+21.67)<.514 && p.y>13.76 && p.y<14.1){
+ if(u.region.x>.5&&u.region.x<1.5 && abs(p.x+6)<.85 && abs(p.z+21.67)<.514 && p.y>16.96 && p.y<17.3){
   rough=.8;
   base*=.717+.263*grain;
   relief=.00028*grain;
+ }else if(kind==72){
+  // Continuous world-space calcite follows the folds of the carved ribs.
+  float2 q=float2(.53*p.x+.39*p.z+.16*p.y,.96*p.y-.29*p.z+.21*p.x);
+  float fold=fb(q*.71+.29*detail);
+  float layer=fb(q*float2(.72,2.18)+float2(.23,.62)*fold+.079*grain);
+  float vein=abs(layer-.48);
+  float band=exp(-17*vein), line=exp(-102*vein)*closeDetail;
+  float2 cut=uv*.38;
+  float mineral=luma(rockD.sample(scan,cut).rgb);
+  float pores=1-smoothstep(.054f,.216f,mineral);
+  float bloom=exp(-46*abs(layer-.54));
+  base*=mix(float3(1.01,1,.983),float3(.64,.73,.8),.62*band+.31*line);
+  base*=.964+.1*bloom+.087*(grain-.44)+.32*(mineral-.26)-.1*pores;
+  tc=uv;
+  bump=(rockN.sample(scan,cut).xy*2-1)*.154;
+  bump+=(marbleN.sample(scan,uv*.175).xy*2-1)*.54;
+  bump*=closeDetail;
+  rough=.395+.19*detail+.097*band+.08*pores;
+  relief=closeDetail*(.002*grain+.0018*mineral-.0011*line+.0006*bloom);
  }else if(kind==130){
   float2 w=uv*float2(.23,.119);
   float pressure=fb(w*4+.175*detail);
-  float fault=exp(-abs(fb(w*.83+.38*pressure)-.51)*283.);
+  float fault=exp(-abs(fb(w*.83+.38*pressure)-.51)*144.)*closeDetail;
+  float strata=fb(w*float2(2.4,27.1)+.48*pressure);
+  float inclusion=smoothstep(.53f,.68f,strata)*closeDetail;
   float facets=smoothstep(.56f,.6f,pressure);
   base*=.47+.51*detail+.27*facets+.12*grain;
-  base+=float3(.019,.027,.041)*fault;
+  base+=float3(.019,.027,.041)*(fault+.31*inclusion);
   tc=w;
   bump=(marbleN.sample(scan,tc).xy*2-1)*.16;
-  rough=.215+.22*detail-.05*facets;
+  rough=.215+.22*detail-.05*facets+.079*inclusion;
   glint=float3(.072,.084,.113);
   relief=.00043*grain+.0014*facets-.0009*fault;
   if(p.y>83.68 && p.y<83.71 && ground){
@@ -315,18 +434,42 @@ fragment float4 coastFS(Surf v [[stage_in]],constant Frame &u [[buffer(1)]],
    relief+=.028*seam-.049*gutter;
    rough=.32+.32*detail;
   }
- }else if(kind==105){
-  float row=p.y*3.5;
-  float cell=fract((abs(n.x)>abs(n.z)?p.z:p.x)*3.84+.5*floor(row));
-  float seam=smoothstep(0.f,.09f,fract(row))*smoothstep(.0f,.10f,cell);
-  base*=.54+detail*.44+seam*.32+.3*grain;
-  relief=.009*seam+.002*grain;
-  rough=.56;glint=float3(.059,.075,.074);
+ }else if(kind==73 || kind==105){
+  float across=abs(geom.x)>abs(geom.z)?p.z:p.x;
+  tc=float2(across,p.y);
+  if(u.region.x==9){
+   float strand=fb(tc*float2(12.3,.68)+.29*detail);
+   float reed=fb(tc*float2(71.,1.94)+strand);
+   base*=.72+.51*strand+.32*(reed-.52)*closeDetail;
+   rough=.79+.15*grain;
+   relief=(.008*strand+.0027*reed)*closeDetail;
+  }else{
+   float row=p.y*3.34;
+   float2 q=float2(across*2.74+.5*floor(row),row);
+   float2 local=fract(q);
+   float edge=min(min(local.x,1-local.x),local.y);
+   float joint=1-smoothstep(.009f,.044+footprint*1.1,edge);
+   float overlap=exp(-local.y*12);
+   float wash=fb(float2(across*.84,p.y*.17)+.18*detail);
+   float tile=hash(floor(q));
+   float course=1-smoothstep(.04f,.24f,footprint);
+   float weather=luma(rockD.sample(scan,tc*.17).rgb);
+   base*=.61+detail*.24+.34*wash+.33*weather+course*(.27*(tile-.5)-.21*overlap-.36*joint);
+   if(kind==73)base*=float3(.74,.765,.798);
+   relief=closeDetail*(.009*local.y-.004*joint+.0013*grain);
+   bump=(rockN.sample(scan,tc*.41).xy*2.-1.)*.2*closeDetail;
+   rough=.49+.21*wash;
+   glint=float3(.056,.062,.069);
+  }
  }else if(kind==223){
   base=mix(base,float3(.94,.967,1.),.22f)*(.59+.58*detail+.17*grain);
   relief=.027*grain+.044*detail;
  }else if(kind==157){
-  base*=.73+.48*grain;relief=.0009*grain;rough=.87;
+  float weft=fb(uv*float2(48,4))-.49;
+  float nap=1-smoothstep(.003f,.017f,footprint);
+  base*=.73+.48*grain+.26*weft*nap;
+  relief=.0009*grain+.0008*weft*nap;
+  rough=.87;
  }else if(rock){
   n=normalize(mix(n,geom,.35f));
   float2 q=float2(p.x*.72+p.z*.67+p.y*.32,p.y*.8-p.z*.26+p.x*.21);
@@ -353,6 +496,7 @@ fragment float4 coastFS(Surf v [[stage_in]],constant Frame &u [[buffer(1)]],
   }
   relief=.023*mid+.014*crack+.009*grain;
  }else if(leafy){
+  if(valley)base=mix(base,luma(base)*float3(.74,.862,.794),.39)*.78;
   float spray=noise2(float2(p.x+.89*p.z,p.y)*12.7);
   if(spray<.26 && v.tag.a>.59)discard_fragment();
   base*=.26+.83*grain+.34*spray;
@@ -364,7 +508,7 @@ fragment float4 coastFS(Surf v [[stage_in]],constant Frame &u [[buffer(1)]],
   base*=.34+.18*grain;
   glint=float3(.54,.35,.145)*(.53+.8*detail);
   relief=.0008*grain;
-  if(coast || valley){
+  {
    // Exposed bronze oxidises along the runoff, leaving polished high points.
    float3 alloy=rockD.sample(scan,uv*.73).rgb;
    float oxide=.81*smoothstep(.635f,.808f,.37*detail+.32*grain+.31*fb(uv*2.24)+.34*luma(alloy));
@@ -383,6 +527,13 @@ fragment float4 coastFS(Surf v [[stage_in]],constant Frame &u [[buffer(1)]],
   float oak=fb(tc*float2(4,70)+detail);
   base*=(.66+.49*oak+.23*grain)*(.18+timber*1.94);
   relief=.0024*oak;
+  if(!coast){
+   float shake=abs(fb(tc*float2(28.,2.4)+.39*detail)-.51);
+   float split=exp(-89*shake)*smoothstep(.49f,.71f,grain)*closeDetail;
+   base*=1-.27*split;
+   relief-=.0029*split;
+   rough+=.13*split;
+  }
   if(kind==143){
    float2 grainUV=float2((p.x*.73+p.z*.69)*.84,p.y*.11);
    tc=grainUV*float2(.41,.78);
@@ -393,7 +544,7 @@ fragment float4 coastFS(Surf v [[stage_in]],constant Frame &u [[buffer(1)]],
    float split=smoothstep(.011f,.09f,ridges);
    float moss=smoothstep(.47f,.69f,detail*.31+grooves*.61+.32*max(.0f,n.y));
    base*=.23+.74*grooves+.47*split;
-   if(u.region.x==8)base=mix(base,float3(.023,.067,.014)*(.45+.9*grain),moss*.71);
+   if(u.region.x>=3 && u.region.x<=8)base=mix(base,float3(.023,.067,.014)*(.45+.9*grain),moss*(u.region.x==8?.71:.37));
    relief+=.014*split+.019*grooves+.008*grain;
   }
  }else if(kind==69){
@@ -418,6 +569,9 @@ fragment float4 coastFS(Surf v [[stage_in]],constant Frame &u [[buffer(1)]],
   float2 offset=float2(seed,hash(float2(seed,20.1)));
   float2 pos=plane+offset*13.12;
   float2 metres=kind==68?float2(stair?1.51:.956,stair?.37:.50):cellSize;
+  if(laid && u.region.x==4)metres=float2(.38,.25);
+  if(laid && valley && p.x>15.63 && p.x<25.6 && abs(p.z-9.25)<1.6)metres=float2(.31,3.1);
+  if(laid && valley && p.z<3 && p.z> -8)metres.y=.275;
   // The photographed marble sheet contains joint lines. Sample inside one
   // unbroken block so only the geometry defines the seams between slabs.
   float2 swatch=seed<.29 ? float2(.021,.015) : seed<.58 ? float2(.487,.24) :
@@ -490,6 +644,28 @@ fragment float4 coastFS(Surf v [[stage_in]],constant Frame &u [[buffer(1)]],
   rough=clamp(.36+.16*offset.y+.16*patina+.16*pits+.14*rim-.092*calcite+.12*(grit-.25)+.38*(scanRough-.39),.35,.91);
   rough=mix(.674f,rough,mid)+rain*(.12+.067*rim-.178*film);
   glint=mix(float3(.034,.036,.038),float3(.054,.056,.058),rain*(1-rim));
+ }else if(!coast && v.tag.a<.9 && lamp<.009){
+  // Cut ashlar. Stagger the joints without varying the texture derivatives.
+  float2 block=ground?float2(1.21,.76):float2(1.08,.49);
+  if(u.region.x==10 || u.region.x==12)block*=1.24;
+  float2 grid=uv/block;
+  grid.x+=.5*floor(grid.y);
+  float2 margins=(.5-abs(fract(grid)-.5))*block;
+  float cell=hash(floor(grid));
+  float2 cut=uv*.34;
+  float grit=luma(rockD.sample(scan,cut).rgb);
+  float depth=min(margins.x,margins.y)-.012*(grain-.47)-.009*(grit-.28);
+  float joint=(1-smoothstep(.001f,.01+.52*footprint,depth))*closeDetail;
+  float wear=(1-smoothstep(.003f,.057+footprint,depth))*closeDetail;
+  float rainLine=fb(float2((p.x+.81*p.z)*2.51,p.y*.23)+.18*detail);
+  float stain=smoothstep(.445f,.798f,.69*rainLine+.34*grain+.14*wear);
+  base*=.91+.16*cell+.26*(detail-.49)+.42*(grit-.31);
+  base*=1-.49*joint-.15*wear-.21*stain;
+  if(valley)base=mix(base,luma(base)*float3(1.038,1.043,1.069),.71);
+  if(u.region.x==10 || u.region.x==12)base=mix(base,float3(.043,.067,.041)*(.94+grain),stain*wear*.61);
+  bump=(rockN.sample(scan,cut).xy*2-1)*(.31+.23*wear)*closeDetail;
+  relief=closeDetail*(.006*grit+.003*grain)-.005*wear-.007*joint;
+  rough=.61+.16*stain+.15*wear;
  }else if(v.tag.a<.9&&lamp<.009){
   float2 tile=uv*(ground?float2(1.08,1.74):float2(.92,2.19));
   tile.x+=.5*fmod(floor(tile.y)+256.f,2.f);
@@ -532,6 +708,7 @@ fragment float4 coastFS(Surf v [[stage_in]],constant Frame &u [[buffer(1)]],
  float3 micro=(a*dfdx(relief)+b*dfdy(relief))/max(1.e-9f,abs(det));
  n=normalize(n+sign(det)*(mapN*.93-clamp(micro,-.44f,.44f)*.61));
  rough=clamp(rough-.31*rain+.115*(grain-.5),.136,1.);
+ if(!coast)rough=max(rough,.185+.217*(1-closeDetail));
  if(kind==68 || kind==70 || brass){
   float3 nx=dfdx(n),ny=dfdy(n);
   rough=sqrt(min(1.f,rough*rough+min(.112f,.31*(dot(nx,nx)+dot(ny,ny)))));
@@ -557,6 +734,38 @@ fragment float4 coastFS(Surf v [[stage_in]],constant Frame &u [[buffer(1)]],
    if(u.up.w>0 && abs(p.y-u.up.w)<.04)film=mix(film,.18f,inlay.y);
   }
  }
+ if((valley || u.region.x==2) && view.y>.025 && (kind==68 || kind==69 || kind==70 ||
+      (bridge && kind==0 && abs(deckX)<1.4 && abs(p.z-29)<1.4))){
+  int motif=0;
+  float2 centre=0;
+  float height=0;
+  float grade=0;
+  if(valley){
+   if(abs(p.z-6.93)<4 && abs(p.x)<4 && abs(p.y-8.60)<.05){
+    motif=1;centre=float2(0,6.93);height=8.602;
+   }else if(bridge && abs(deckX)<1.6 && abs(p.z-29)<1.6){
+    motif=2;centre=float2(3.4,29);
+    height=8.60+2.20*sin((p.z-12)*.09239978);
+    grade=.2032795*cos((p.z-12)*.09239978);
+   }else if(abs(p.x+6)<1.7 && abs(p.y-15.82)<.04 && p.z< -9 && p.z> -19.43){
+    motif=3;centre=float2(-6,-10.7-3.53*round((-p.z-10.7)/3.53));height=15.822;
+   }
+  }else if(abs(p.y-12)<.04 && abs(p.x)<5 && abs(p.z+5.5)<5){
+   motif=4;centre=float2(0,-5.5);height=12.002;
+  }
+  if(motif!=0){
+   float2 slope=view.xz/max(.025f,view.y-view.z*grade);
+   float2 face=p.xz+slope*(height-p.y);
+   float2 dx=dp.xz-slope*(dp.y-grade*dp.z),dy=dq.xz-slope*(dq.y-grade*dq.z);
+   float wear=luma(rockD.sample(scan,face*.73,gradient2d(dx*.73,dy*.73)).rgb);
+   float2 marks=rockN.sample(scan,face*.73,gradient2d(dx*.73,dy*.73)).xy*2-1;
+   float inlay=inlandDial(motif,face-centre,dx,dy,grain,wear,marks,base,n,rough,glint);
+   metalCoverage=inlay;
+   contact=1-inlay;
+   shadowNormal=mix(geom,normalize(float3(0,1,-grade)),inlay);
+   film*=1-inlay;
+  }
+ }
  base*=1-.237*rain;
  float vis=sunlight(p,shadowNormal,u,sh);
  float3 h=normalize(view+sun);
@@ -572,6 +781,14 @@ fragment float4 coastFS(Surf v [[stage_in]],constant Frame &u [[buffer(1)]],
  hemi+=float3(.11,.106,.099)*saturate(dot(n,float3(-.38,.39,.81)))*(1-.83*night);
 
  float3 direct=u.sunColor.xyz*vis*nl;
+ if(valley){
+  // Steep valley walls block much of the sky along the sides of the ravine.
+  float exposed=.52+.48*smoothstep(6.f,32.f,p.y);
+  float openSky=exposed*(.68+.32*abs(n.y));
+  float occludedSky=mix(.52f,1.f,openSky);
+  hemi*=mix(1.f,occludedSky,day);
+  direct*=mix(float3(1),float3(1.24,1.18,1.093),day);
+ }
  if(u.region.x>.5 && day>.5){
   // Soft cloud shade. Keep the foreground trees and terraces sunlit.
   float shade=fb((p.xz-sun.xz*p.y/max(.22f,sun.y))*.014+float2(t*.0023,1.7));
@@ -580,10 +797,10 @@ fragment float4 coastFS(Surf v [[stage_in]],constant Frame &u [[buffer(1)]],
  }
  float3 color=base*(hemi+direct)+min(spec,3.f)*direct*2.71;
  if(u.region.x>.5&&u.region.x<1.5){
-  float hall=smoothstep(6.f,12.f,-p.z)*(1-smoothstep(7.f,12.f,abs(p.x)))*(1-smoothstep(21.f,30.f,p.y));
-  float3 d=p-float3(0,14.51,-21.67);
+  float hall=smoothstep(6.f,12.f,-p.z)*(1-smoothstep(7.f,12.f,abs(p.x+6)))*(1-smoothstep(24.2f,33.2f,p.y));
+  float3 d=p-float3(-6,17.71,-21.67);
   float starlight=1./(.46+dot(d,d)*.54);
-  float3 fire=float3(-1.17,13.33,-23.02)-p;
+  float3 fire=float3(-7.17,16.53,-23.02)-p;
   float flicker=1.+.06*sin(7.6*t)+.035*sin(11.11*t)+.03*cos(17.23*t);
   color+=base*float3(.54,.309,.157)*hall*(.32+.39*night);
   color+=float3(1.,.401,.112)*flicker*hall*(base+.012)*4.25*(.27+.68*saturate(dot(n,normalize(fire))))/(.44+dot(fire,fire)*.61);
@@ -655,7 +872,7 @@ fragment float4 coastFS(Surf v [[stage_in]],constant Frame &u [[buffer(1)]],
   if(u.region.x==7)power*=.58-.53*day;
   if(u.region.x==4)power=1.14+.085*sin(t*6.91+p.z*2.37);
   if((u.region.x>1.5 && u.region.x<2.5))power=.68+.061*sin(t*3.71+p.x);
-  if(u.region.x>.5&&u.region.x<1.5&&distance(p,float3(-1.17,13.33,-23.02))<1.14)power=1.41+.166*sin(t*8.1+p.x*9.3);
+  if(u.region.x>.5&&u.region.x<1.5&&distance(p,float3(-7.17,16.53,-23.02))<1.14)power=1.41+.166*sin(t*8.1+p.x*9.3);
   for(int j=0;j<3;j++){
    float4 light=j==0?u.lamp0:j==1?u.lamp1:u.lamp2;
    if(distance(p,light.xyz)<.49)power=light.w*(3.61+.21*sin(t*4.6));
@@ -663,6 +880,14 @@ fragment float4 coastFS(Surf v [[stage_in]],constant Frame &u [[buffer(1)]],
   color=mix(float3(.092,.121,.129),color,.16f)+float3(1,.659,.21)*power*2.8;
  }else if(lamp>.04) {
   float window=hash(floor(float2(p.x+p.z,p.y*.52)*.31));
+  if(valley){
+   float3 ray=reflect(-view,n);
+   float glazing=fb(ray.xz*3.21+float2(uv.x*.211,uv.y*.132));
+   float panes=sin(uv.x*3.71+glazing*.32)*cos(uv.y*2.9);
+   float exterior=smoothstep(19.47f,22.48f,p.y)+smoothstep(12.f,19.f,abs(p.x+6));
+   float light=.011+.075*smoothstep(.21f,.86f,glazing+.11*panes);
+   color+=saturate(exterior)*float3(.51,.768,1)*light*(.81+.94*powr(1-nv,3.f))*(1-night);
+  }
   color+=float3(1,.412,.097)*lamp*(.11+night*4.1+.33*mist)*(.31+window);
  }
  color+=base*(lightLamp(p,n,u.lamp0,t)+lightLamp(p,n,u.lamp1,t)+lightLamp(p,n,u.lamp2,t))*(1-.53*day);
@@ -687,6 +912,7 @@ fragment float4 treeFS(Leaf v [[stage_in]],float2 point [[point_coord]],constant
  if(d<.293+.72*smoothstep(.12f,.52f,radius))discard_fragment();
  float lit=sunlight(v.p,float3(0,1,0),u,sh);
  float3 rgb=v.tint*(.17+1.4*d)*(.46+.73*lit)*mix(float3(1,1,1),float3(.154,.225,.314),u.options.y);
+ if(u.region.x==1)rgb=mix(rgb,luma(rgb)*float3(.74,.862,.794),.39)*.78;
  return float4(air(rgb,v.p,u),1);
 }
 
@@ -944,6 +1170,11 @@ fragment float4 postFS(Sky v [[stage_in]],constant Frame &u [[buffer(1)]],textur
  color+=litAir(uv,z,u,shadow);
  color+=glow*(.018+.022*u.options.y);
  if(u.region.x==14)color=ashColumn(color,z,uv,u);
+ if(u.region.x==1){
+  float daylight=u.options.x*(1-u.options.z);
+  color*=1+.125*daylight;
+  color=max(float3(0),color-float3(.014,.013,.009)*daylight);
+ }
  if(u.region.x>2.5){
   float contrast=1.+.095*(1.-u.options.z);
   color=max(float3(0),color*contrast-float3(.0104,.011,.0119)*(1.-.56*u.options.y));
@@ -1026,7 +1257,7 @@ vertex Dust moteVS(uint id [[vertex_id]],constant Frame &u [[buffer(1)]]){
  }else if(u.region.x>.5&&u.region.x<1.5&&id>=950&&id<1140&&u.region.y>3.5){
   float h=fract(c+.14*t);
   float r=.12+.65*h+a*h;
-  p=float3(0,14,-21.67)+float3(r*cos(b*6.28+t*.44),h*4,r*sin(b*6.28+t*.44));
+  p=float3(-6,17.2,-21.67)+float3(r*cos(b*6.28+t*.44),h*4,r*sin(b*6.28+t*.44));
   radiance=float3(.62,.86,1.)*1.2*sin(h*3.14);
   scale=.005+.012*a;
  }

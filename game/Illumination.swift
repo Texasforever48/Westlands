@@ -18,7 +18,6 @@ final class Illumination {
     private var opacity:Float=0
     private var origin:CGFloat=0, dest:CGFloat=0
     private var reduced=false
-    private var inkCache=[String:CGImage]()
     private var paperSound:AVAudioPlayer?
     private var lastSound:Double = -10
     private var hasAudio:Bool
@@ -30,9 +29,6 @@ final class Illumination {
         for l in [oldPaper,paper,oldInk,ink,nib] {root.addSublayer(l)}
     }
     func silence(){paperSound?.stop()}
-    func turnLeaf(_ muted:Bool){
-        if !muted{rustle(CACurrentMediaTime())}
-    }
     private func rustle(_ t:Double){
         guard hasAudio,t-lastSound>0.18,NSApp.isActive else{return}
         if paperSound==nil,let url=Bundle.main.url(forResource:"leaf",withExtension:"wav") {
@@ -76,8 +72,8 @@ final class Illumination {
             return
         }
         let p=Pen(game,bounds)
-        let next=game.mapOpen ? 2:game.guide ? 3:1
-        let nextState="\(next),\(game.region.rawValue),\(game.menuRow),\(game.card),\(game.weather),\(game.mute),\(game.sensitivity),\(game.confirm)"
+        let next=game.destinationsOpen ? 2:game.guide ? 3:1
+        let nextState="\(next),\(game.region.rawValue),\(game.menuRow),\(game.selection),\(game.weather),\(game.mute),\(game.sensitivity),\(game.confirm)"
         let turning=page != next || language != game.language
         language=game.language
         if opening || turning || newSize {
@@ -96,18 +92,16 @@ final class Illumination {
             paper.contents=impression(bounds,scale){p.pageBase()}
             turn=opening || newSize ? now-1:now
             page=next;state=""
-            inkCache.removeAll()
         }
         if nextState != state {
             oldInk.contents=opening || newSize ? nil:ink.contents
-            if let existing=inkCache[nextState]{ink.contents=existing}
-            else{
-                let image=impression(bounds,scale){if game.mapOpen{p.atlas()}else{p.menu(false)}}
-                ink.contents=image
-                if game.mapOpen {inkCache[nextState]=image}
+            // The printed names and illustrations stay on the base leaf.
+            // Keep just two moving imprints regardless of the number of views.
+            ink.contents=impression(bounds,scale){
+                if game.destinationsOpen{p.destinationFocus()}else{p.menu(false)}
             }
             imprint=opening || newSize ? now-1:now
-            nib.isHidden=game.mapOpen
+            nib.isHidden=game.destinationsOpen
             dest=p.menuRect(game.menuRow).midY
             origin=turning || opening || newSize ? dest:nib.position.y
             stroke=now
@@ -124,7 +118,7 @@ final class Illumination {
         }
         let open=ramp(start,visible ? 0.30:0.21)
         let pageTurn=ramp(turn,0.326)
-        let writing=ramp(imprint,page==2 ? 0.244:0.152)
+        let writing=ramp(imprint,page==2 ? 0.146:0.152)
         let pen=ramp(stroke,0.172)
         let a=Float(open)
         root.opacity=opacity*(1-a)+(visible ? a:0)
@@ -133,7 +127,7 @@ final class Illumination {
         paper.opacity=Float(pageTurn);oldPaper.opacity=Float(1-pageTurn)
         paper.position=CGPoint(x:(1-pageTurn)*8,y:0)
         oldPaper.position=CGPoint(x:-pageTurn*6,y:0)
-        let amount:CGFloat=page==2 ? 4.3:0
+        let amount:CGFloat=page==2 ? 1.8:0
         oldInk.opacity=Float(1-writing);ink.opacity=Float(writing)
         ink.position=CGPoint(x:0,y:(writing-1)*amount)
         oldInk.position=CGPoint(x:0,y:writing*amount)
@@ -145,7 +139,6 @@ final class Illumination {
         moving=open<1 || pageTurn<1 || writing<1 || pen<1
         if !visible && open==1 {
             moving=false;paper.contents=nil;ink.contents=nil;oldPaper.contents=nil;oldInk.contents=nil
-            inkCache.removeAll()
         }
     }
 }

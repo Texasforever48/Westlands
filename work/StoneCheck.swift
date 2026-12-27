@@ -28,10 +28,18 @@ struct StoneCheck {
             Pose("upperRose", .havens, P(1,13.85,68), -0.11,-0.35,1),
             Pose("wetRose", .havens, P(0.51,3.85,33.6), 0.07,-0.44,3)
         ]
-        let poses = args.contains("--inlay") ? roses : roses + [
+        let inland = [
+            Pose("flower", .valley, P(1.11,10.3,11.1), -0.26,-0.42,0),
+            Pose("bronzeLeaves", .valley, P(2.92,12.46,31.51), 0.19,-0.57,0),
+            Pose("library", .valley, P(-7.7,17.5,-11.8), 0.66,-0.54,4),
+            Pose("dial", .tower, P(-0.85,13.72,-0.49), 0.23,-0.43,0)
+        ]
+        let poses = args.contains("--inlay") ? roses+inland : roses+inland + [
             Pose("garden", .valley, P(0,10.30,51), 1.22,-0.66,0),
             Pose("approach", .valley, P(-1.3,10.30,49.8), 0.31,-0.38,0),
-            Pose("bridge", .valley, P(0,11.35,40.6), 0,-0.32,0),
+            Pose("bridge", .valley, P(0.79,11.35,40.6), 0.29,-0.32,0),
+            Pose("eastGallery", .valley, P(26.42,15.96,9.21), 1.57,-0.52,0),
+            Pose("highStair", .valley, P(-2.91,13.95,-2.32), -0.49,-0.21,0),
             Pose("court", .valley, P(-2,10.30,10.2), 0.49,-0.60,0),
             Pose("west", .havens, P(0.62,13.85,58.9), 0.4,-0.67,0),
             Pose("landing", .havens, P(2.1,3.85,31.8), 0.34,-0.82,0),
@@ -51,8 +59,8 @@ struct StoneCheck {
                 return frame
             }
             try capture(rt, camera(1600,900,0), folder.appendingPathComponent(pose.name + ".png"))
-            let inlay = roses.contains { $0.name == pose.name }
-            if args.contains("--pictures") || (!inlay && !["garden","approach","court","landing","west"].contains(pose.name)) {continue}
+            let inlay = (roses+inland).contains { $0.name == pose.name }
+            if args.contains("--pictures") || (!inlay && !["garden","approach","court","landing","west","eastGallery","highStair"].contains(pose.name)) {continue}
             // A tenth of a pixel of camera rotation should not switch the floor colour.
             let w = args.contains("--retina") ? 4096 : 960, h = w * 9 / 16
             let increment = Float(0.00019) * 960 / Float(w)

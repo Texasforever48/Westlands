@@ -4,6 +4,7 @@ import simd
 private struct Memory: Codable {
     let stage:Int, x:Float, z:Float, yaw:Float, pitch:Float, weather:Int
     let muted:Bool, sensitivity:Int
+    var valleyLayout:Int? = nil
 }
 let skies = ["Daylight","Sunset","Mist","Rain","Starlight"]
 func ease(_ t:Float)->Float {
@@ -42,13 +43,14 @@ final class Game {
     var onPause:((Bool)->Void)?
     var onScreenshot:(()->Void)?
     var region:Region {walk.region}
-    var mapOpen=false,guide=false
+    var guide=false
+    private(set) var destinationsOpen=false
+    var selection=Destination.journey(.havens)
     private var backToMenu=false
     var messageLife:Float=0
     var reduceMotion=false
     var promptLife:Float=0, visibility:Float=1
     var previousPrompt=""
-    var card=0
     var saveKey:String {slot(region)}
     func slot(_ site:Region)->String{site == .havens ? "Westward-1":"Westward-"+site.meshName}
     private func read(_ site:Region)->Memory?{
@@ -56,25 +58,55 @@ final class Game {
         return try? JSONDecoder().decode(Memory.self,from:data)
     }
     func cleared(_ site:Region)->Int {site==region ? walk.stage : (read(site)?.stage ?? 0)}
-    func openMap(){
-        if mapOpen {
-            mapOpen=false
+    var currentDestination:Destination {
+        if let v=tour { return .view(v.pending ?? v.index) }
+        return .journey(region)
+    }
+
+    // Browsing suspends the original camera, including a flight or a voyage.
+    // Only a committed destination changes the scene or replaces a camera.
+    func toggleDestinations(){
+        if destinationsOpen {
+            destinationsOpen=false
             if !backToMenu {pause(false)}
             return
         }
         backToMenu=paused
-        pause(true);mapOpen=true;guide=false;confirm=false;card=region.rawValue
+        selection=currentDestination
+        pause(true)
+        destinationsOpen=true
+    }
+    func visit(_ target:Destination){
+        switch target {
+        case .journey(let site): travel(site)
+        case .view(let index): visitView(index)
+        }
+    }
+    private func navigate(_ c:UInt16){
+        switch c {
+        case 53:toggleDestinations()
+        case 123,0:selection=selection.moved(column:-1)
+        case 124,2:selection=selection.moved(column:1)
+        case 126,13:selection=selection.moved(row:-1)
+        case 125,1:selection=selection.moved(row:1)
+        case 48:selection=selection.nextGroup
+        case 9:selection=selection.nearby
+        case 11:selection=selection.distant
+        case 36,76,49,14:visit(selection)
+        case 3:onFullscreen?()
+        default:break
+        }
     }
     func travel(_ site:Region) {
         closeTour(resume:false)
-        if site==region{mapOpen=false;pause(false);return}
+        if site==region{pause(false);return}
         save()
         keys.removeAll();sailing=nil;vision=nil;flight=nil;boatCamera=0
         walk.region=site;walk.reset();elapsed=0;time=0;activation = -100
         load()
         previousPrompt="";promptLife=0;visibility=1
         fov=site.wide;quiet=false;arrivalFade=0.79;msgTime=0
-        mapOpen=false;pause(false);save();toast(site.origin,duration:2.4)
+        pause(false);save();toast(site.origin,duration:2.4)
     }
     init(_ memory:UserDefaults?=nil){
         self.memory=memory
@@ -88,6 +120,14 @@ final class Game {
         guard let s=read(region),
               skies.indices.contains(s.weather),(0...4).contains(s.stage), (0...2).contains(s.sensitivity) else{return}
         walk.eye=P(s.x,13.85,s.z); walk.yaw=s.yaw;walk.pitch=clampedPitch(s.pitch)
+        if region == .valley && s.valleyLayout == nil {
+            // Migrate the original straight bridge and low hall only once.
+            walk.eye.x+=Imladris.offset(s.z)
+            if walk.valleySurface(SIMD2(walk.eye.x,s.z)) == nil {
+                walk.eye.x=Imladris.offset(s.z)
+                if s.z < -20.64 {walk.eye.z = -20.35}
+            }
+        }
         walk.stage=s.stage;weather=s.weather
         walk.tick(dt:1/60,forward:0,right:0,fast:false)
         toast("Your journey continues",duration:2.5)
@@ -97,7 +137,8 @@ final class Game {
         prefs.set(region.rawValue,forKey:"Westward-Region")
         prefs.set(Data([mute ? 1:0,UInt8(sensitivity)]),forKey:"Westward-Preferences")
         let a=flight == nil ? (walk.yaw,walk.pitch):flyStart
-        let s=Memory(stage:walk.stage,x:walk.eye.x,z:walk.eye.z,yaw:a.0,pitch:a.1,weather:weather,muted:mute,sensitivity:sensitivity)
+        let s=Memory(stage:walk.stage,x:walk.eye.x,z:walk.eye.z,yaw:a.0,pitch:a.1,weather:weather,muted:mute,sensitivity:sensitivity,
+                     valleyLayout:region == .valley ? 1:nil)
         if let data=try? JSONEncoder().encode(s){ prefs.set(data,forKey:saveKey) }
         lastSave=elapsed
     }
@@ -129,7 +170,7 @@ final class Game {
     }
     func pause(_ flag:Bool){
         if paused==flag{return}
-        if !flag{mapOpen=false;guide=false}
+        if !flag{destinationsOpen=false;guide=false}
         keys.removeAll();paused=flag;confirm=false;menuRow=0;onPause?(flag)
         if flag{save()}
     }
@@ -138,7 +179,7 @@ final class Game {
 
     var rows:[String]{
         if confirm{return ["Keep Progress","Begin Again"]}
-        var a=["Continue","Weather","Ambience","Sensitivity","Language","Full Screen","Begin Anew","Open Map","Save and Quit"]
+        var a=["Continue","Weather","Ambience","Sensitivity","Language","Full Screen","Begin Anew","Destinations","Save and Quit"]
         if vision != nil {a[6]="Leave Vision"}
         else if aboard {a[6]="Return to Port"}
         else if inFlight {a[6]="End Flight"}
@@ -167,7 +208,7 @@ final class Game {
             else if aboard {endSailing();pause(false)}
             else if inFlight {toggleFlight();pause(false)}
             else{guide=false;confirm=true;menuRow=0}
-        case 7:menuRow=7;openMap()
+        case 7:menuRow=7;toggleDestinations()
         case 8:save();onQuit?()
         default:break
         }
@@ -201,7 +242,7 @@ final class Game {
                 }else{toast(["","The first star shines beside the road","A star shines below the stair","The tower stirs"][walk.stage])}
             }else if region == .valley{
                 if walk.stage==4 {
-                    weather=4;walk.yaw=atan2(-walk.eye.x,walk.eye.z+21.67);walk.pitch = -0.27
+                    weather=4;walk.yaw=atan2(Imladris.centre-walk.eye.x,walk.eye.z+21.67);walk.pitch = -0.27
                     toast("Stars appear above the valley",duration:4.4)
                 }else{toast(["","The bridge lamp is lit","Light glimmers beneath the tree","The Hall of Books is lit"][walk.stage])}
             }else if walk.stage==4{
@@ -214,21 +255,11 @@ final class Game {
         }
     }
     func keyDown(_ c:UInt16){
-        if (c==9 || c==11) && tour==nil {beginTour(far:c==11);return}
-        if let v=tour {handleTour(c,v);return}
-        if c>=18 && Int(c)-18<Region.allCases.count {travel(Region(rawValue:Int(c)-18)!);return}
-        if c==5 {openMap();return}
-        if mapOpen {
-            let count=Region.allCases.count
-            switch c{
-            case 53:openMap()
-            case 123,126,0:card=(card+count-1)%count
-            case 124,125,2:card=(card+1)%count
-            case 36,76,49,14:travel(Region(rawValue:card)!)
-            default:break
-            }
-            return
-        }
+        if c==5 {toggleDestinations();return}
+        if !destinationsOpen,let v=tour {handleTour(c,v);return}
+        if (18...20).contains(c),let site=Region(rawValue:Int(c)-18){travel(site);return}
+        if destinationsOpen {navigate(c);return}
+        if c==9 || c==11 {beginTour(far:c==11);return}
         if c==53 {
             if guide{guide=false}
             else if confirm {confirm=false;menuRow=6}
@@ -282,7 +313,6 @@ final class Game {
         if paused || (vision != nil && tour==nil){return}
         let rates:[Float]=[0.00135,0.00224,0.0035]
         if let v=tour{
-            guard !v.reading else{return}
             v.yawOffset=wrap(v.yawOffset+rates[sensitivity]*dx)
             v.pitchOffset=min(1.42,max(-1.42,v.pitchOffset-dy*rates[sensitivity]))
             return
@@ -292,8 +322,10 @@ final class Game {
         walk.pitch=clampedPitch(walk.pitch-dy*k)
     }
     func zoom(_ dy:Float){
+        guard !paused else{return}
         if let v=tour {v.zoom=max(22-v.current.lens,min(86-v.current.lens,v.zoom-dy*0.58));return}
-        if !paused{fov=max(25,min(83,fov-dy*0.58))} }
+        fov=max(25,min(83,fov-dy*0.58))
+    }
     func tick(_ dt:Float,fast:Bool=false){
         if paused{return}
         if let v=tour{
@@ -391,8 +423,8 @@ extension Game {
             focus=P(-3,6,4)
         case 1:
             site = .valley;sky=0
-            eye=P(-14+11*q,21-5*q,45-12*q)
-            focus=P(1,17,-9)
+            eye=P(-3+8*q,26-6*q,58-14*q)
+            focus=P(4,17.7,-5)
         default:
             site = .tower;sky=0
             let a=1.22-q*0.88

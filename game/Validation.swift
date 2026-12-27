@@ -6,6 +6,20 @@ func validationFrames(_ rt:Renderer,_ folder:URL)throws{
     try FileManager.default.createDirectory(at:folder,withIntermediateDirectories:true)
     let memory=TestSlot()
     let game=Game(memory)
+    // Saves made before the change to the bridge and the high hall have no layout key.
+    for (x,z): (Float,Float) in [(-1.1,29),(0,-2.5),(0,-20.35)] {
+        let legacy=TestSlot()
+        legacy.set(Region.valley.rawValue,forKey:"Westward-Region")
+        let record:[String:Any]=["stage":2,"x":x,"z":z,"yaw":0.52,"pitch":0.1,
+                                "weather":2,"muted":false,"sensitivity":1]
+        legacy.set(try JSONSerialization.data(withJSONObject:record),forKey:"Westward-Valley")
+        let restored=Game(legacy)
+        restored.save()
+        let again=Game(legacy)
+        guard abs(restored.walk.eye.x-x-Imladris.offset(z))<0.01,
+              abs(restored.walk.eye.z-z)<0.01,restored.weather==2,restored.walk.stage==2,
+              length(again.walk.eye-restored.walk.eye)<0.01 else {throw BootFailure("Legacy Rivendell save")}
+    }
     func shot(_ name:String,_ ui:Bool=true,_ w:Int=1440,_ h:Int=864) throws {
         let f=game.frame(width:w,height:h)
         let url=folder.appendingPathComponent(name+".png")
@@ -63,47 +77,70 @@ func validationFrames(_ rt:Renderer,_ folder:URL)throws{
     guard vt.sky==0 && vt.yawOffset==0 && vt.zoom==0 else{throw BootFailure("Framing reset")}
     trip.keyDown(49);trip.tick(9)
     trip.keyDown(36);trip.tick(14)
-    guard vt.reading && vt.index==11 && vt.page==11 else{throw BootFailure("Clock ran while reading")}
-    for (w,h,i,name) in [(1660,1000,16,"RoadIndex"),(790,495,21,"RoadSmall"),(2060,940,12,"RoadWide"),(1660,1000,6,"Index"),(790,495,10,"SmallIndex"),(2080,930,1,"WideIndex"),(1200,1024,7,"TallIndex")]{
-        vt.point(i,true)
+    guard trip.destinationsOpen && trip.paused && vt.index==11 && trip.selection == .view(11) && vt.stepTime==9
+        else{throw BootFailure("Clock ran while choosing a destination")}
+    for text in ["Destinations","Journeys","Nearby Views","Far Afield","Visit","You are here","Walking route","Scenic view","G  Destinations",
+                 "G  Destinations      Esc  Journal","G  Destinations     Tab  Weather     H  Hide     P  Photo",
+                 "Click a name or use the arrow keys and Return.","Press G to see every destination. Click a name or use the arrow keys and Return."] {
+        try requireTranslation(text)
+    }
+    let destinations=Destination.all
+    guard destinations.count==Region.allCases.count+Vista.all.count,
+          Vista.all.indices.allSatisfy({destinations.contains(.view($0))}),
+          Region.allCases.allSatisfy({destinations.contains(.journey($0))})
+        else{throw BootFailure("Incomplete destinations")}
+    for (w,h,i,name) in [(1660,1000,16,"Destinations"),(790,495,21,"SmallDestinations"),
+                           (2060,940,12,"WideDestinations"),(1200,1024,7,"TallDestinations"),
+                           (790,495,9,"LongTitle"),(1920,1080,6,"NearbyDestinations")]{
+        trip.selection = .view(i)
         let pen=Pen(trip,CGSize(width:w,height:h))
-        for j in pen.volumeStart..<(pen.volumeStart+12){
-            let r=pen.plateArea(j)
-            guard pen.plateAt(NSPoint(x:r.midX,y:r.midY))==j, r.maxX<pen.spine,r.minY>0,
-                  Pen.prints[String(format:"View%02d",j+1)] != nil else{throw BootFailure("Index geometry")}
+        let box=NSRect(x:0,y:0,width:w,height:h)
+        let spots=destinations.map{pen.destinationRect($0)}
+        for (target,r) in zip(destinations,spots) {
+            guard pen.destinationAt(NSPoint(x:r.midX,y:r.midY))==target,box.contains(r),r.minX>pen.spine,
+                  !pen.returnArea.intersects(r),spots.filter({$0.intersects(r)}).count==1,
+                  Pen.prints[target.image] != nil else{throw BootFailure("Destination layout at "+name+" / "+target.title)}
+            for (dx,dy) in [(1,0),(0,1)] {
+                guard target.moved(column:dx,row:dy).moved(column:-dx,row:-dy)==target
+                    else{throw BootFailure("Destination navigation")}
+            }
         }
         let f=trip.frame(width:w,height:h)
         try capture(rt,f,folder.appendingPathComponent(name+".png")){ Pen(trip,$0).draw(f,captured:false) }
-        if name=="Index" || name=="RoadIndex" {
+        if name=="Destinations" || name=="SmallDestinations" {
             trip.changeLanguage()
             try capture(rt,f,folder.appendingPathComponent("Chinese"+name+".png")){ Pen(trip,$0).draw(f,captured:false) }
             trip.changeLanguage()
         }
     }
-    trip.keyDown(126);trip.keyDown(36);trip.tick(1)
-    guard !vt.reading && vt.index==6 else{throw BootFailure("Index did not jump")}
+    trip.keyDown(126);trip.keyDown(125);trip.keyDown(36);trip.tick(1)
+    guard !trip.paused && vt.index==6 else{throw BootFailure("View did not change")}
     trip.tick(9.01);trip.tick(0.5)
     guard vt.index==7 else{throw BootFailure("Automatic viewing")}
     trip.keyDown(53)
     guard trip.tour==nil && trip.walk.eye==origin && trip.weather==hour && trip.walk.yaw==yaw && trip.walk.stage==0 && trip.time==0 else{throw BootFailure("Tour modified journey")}
     trip.reduceMotion=true
-    trip.keyDown(5);trip.keyDown(124);trip.keyDown(9)
+    trip.keyDown(5);trip.keyDown(124);trip.keyDown(125);trip.keyDown(36)
     guard trip.tour?.index==4 else{throw BootFailure("Wrong chapter")}
     trip.keyDown(20);trip.keyDown(36);trip.keyDown(125);trip.keyDown(36)
-    guard trip.tour?.index==9 && trip.tour?.leafOpacity==0 else{throw BootFailure("Reduced motion")}
+    guard trip.tour?.index==9 && trip.tour?.fade==0 else{throw BootFailure("Reduced motion")}
+    trip.keyDown(5);trip.keyDown(13);trip.keyDown(0);trip.keyDown(53)
+    guard !trip.paused && trip.tour?.index==9 else{throw BootFailure("Destination cancellation")}
     trip.keyDown(9)
-    guard trip.mapOpen && trip.card==1 && trip.paused else{throw BootFailure("Map selection")}
-    trip.keyDown(53)
     trip.keyDown(11)
     guard trip.tour?.index==12 else{throw BootFailure("Direct route")}
     let arrival=trip.tour!.pose(reduce:true).0
     trip.keyDown(8);trip.keyDown(13);trip.tick(0.35);trip.keys.remove(13)
     guard trip.tour!.flying, distance(trip.tour!.pose(reduce:true).0,arrival)>0.35 else{throw BootFailure("Road flight")}
+    let camera=trip.tour!.pose(reduce:true).0
+    trip.keyDown(5);trip.keyDown(0);trip.tick(4);trip.turn(12,21);trip.zoom(4);trip.keyDown(53)
+    guard trip.tour!.flying,trip.tour!.pose(reduce:true).0==camera,trip.tour!.zoom==0
+        else{throw BootFailure("Cancelling moved the flight camera")}
     trip.keyDown(8)
     guard !trip.tour!.flying && distance(trip.tour!.pose(reduce:true).0,arrival)<0.001 else{throw BootFailure("Road recenter")}
     trip.keyDown(36);trip.keyDown(48)
-    guard trip.tour?.page==0 else{throw BootFailure("Contents tab")}
-    trip.keyDown(22);trip.keyDown(36)
+    guard trip.selection == .journey(.havens) else{throw BootFailure("Destination tab")}
+    trip.keyDown(0);trip.keyDown(48);trip.keyDown(48);trip.keyDown(36)
     guard trip.tour?.index==20 else{throw BootFailure("Sixth chapter")}
     trip.keyDown(49)
     for i in 1...24{
@@ -112,7 +149,12 @@ func validationFrames(_ rt:Renderer,_ folder:URL)throws{
     }
     trip.keyDown(9)
     guard trip.tour==nil && trip.region == .havens && trip.walk.eye==origin && trip.weather==hour && trip.walk.stage==0 else{throw BootFailure("Return from road")}
-    print("24 views, two volumes, shortcuts, automatic viewing and return validated")
+    trip.keyDown(8);trip.keyDown(13);trip.tick(0.12)
+    let flight=trip.flight
+    trip.keyDown(5);trip.keyDown(11);trip.tick(0.5);trip.keyDown(53)
+    guard !trip.paused && trip.inFlight && trip.flight==flight && trip.keys.isEmpty
+        else{throw BootFailure("Walking flight changed on cancel")}
+    print("27 destinations, shortcuts, automatic viewing and return validated")
     try shot("Arrival")
     try shot("West",false,2560,1440)
     guard game.english && Language.chinese.text("Language") != "Language" else{throw BootFailure("Language resources")}
@@ -139,20 +181,9 @@ func validationFrames(_ rt:Renderer,_ folder:URL)throws{
     game.keyDown(123);try shot("TowerChart",true,1440,810)
     game.keyDown(123);try shot("SmallChart",true,790,495)
     try shot("WideChart",true,2100,900)
-    for dims in [(790,495),(1024,768),(1440,900),(2100,900),(1920,1080)]{
-        let pen=Pen(game,CGSize(width:dims.0,height:dims.1))
-        let box=NSRect(x:0,y:0,width:dims.0,height:dims.1)
-        let spots=Region.allCases.map{pen.travelRect($0.rawValue)}
-        for site in Region.allCases{
-            let hit=spots[site.rawValue]
-            guard box.contains(hit),hit.minX>pen.spine,pen.mapAt(pen.pin(site))==site.rawValue,
-                  spots.filter({$0.intersects(hit)}).count==1,!pen.returnArea.intersects(hit)
-            else{throw BootFailure("Atlas hit bounds")}
-        }
-    }
     game.keyDown(53)
     game.keyDown(53)
-    guard game.region == .havens && !game.paused else{throw BootFailure("Closed map moved the player")}
+    guard game.region == .havens && !game.paused else{throw BootFailure("Closing destinations moved the player")}
     game.weather=0
     try shot("Morning",false,2560,1440)
     func travel(_ x:Float,_ z:Float)throws{
@@ -193,6 +224,8 @@ func validationFrames(_ rt:Renderer,_ folder:URL)throws{
     game.weather=1;try advance(4)
     game.tick(3);try shot("CastingOff")
     let deck=game.sailing
+    game.keyDown(5);game.keyDown(48);game.tick(9);game.keyDown(53)
+    guard !game.paused && game.sailing==deck else{throw BootFailure("Menu advanced the ship")}
     game.keyDown(9);game.keyDown(20);game.tick(2);game.keyDown(53)
     guard game.sailing==deck && game.aboard else{throw BootFailure("Tour changed the voyage")}
     game.tick(19);try shot("Sailing",false,2048,1280)
@@ -213,14 +246,22 @@ func validationFrames(_ rt:Renderer,_ folder:URL)throws{
     guard game.walk.stage==0,!game.paused else{throw BootFailure("Reset failed")}
     game.keyDown(19);game.tick(1.0);game.msgTime=0
     try shot("Valley",false,2400,1440);game.keyDown(53);try shot("ValleyPause",true,1280,800);game.keyDown(53)
-    try travel(0,46);try travel(-1.66,27.5);try advance(1)
+    try travel(0,46);try travel(1.75,37.5);try travel(1.73,27.5);try advance(1)
     game.walk.yaw = -0.88;game.walk.pitch=0.157;try shot("Bridge",false,2048,1280)
     game.walk.yaw=0.03;try shot("House",false,2048,1280)
-    try travel(0,11.3);try travel(-6.24,5.49);try advance(2)
-    try travel(0,4.75);try travel(0,3);try travel(1.61,-9.53);try advance(3)
-    try travel(0,-13.67);game.walk.yaw=0;game.walk.pitch=0.097
+    try travel(1.75,20.5);try travel(0,11.3);try travel(0,9.25);try travel(16.1,9.25)
+    try travel(26.25,9.25);game.walk.yaw = .pi/2;game.walk.pitch=0.09
+    try shot("Gallery",false,2048,1280)
+    try travel(41.8,9.25)
+    guard abs(game.walk.eye.y-15.96)<0.1,game.walk.stage==1,
+          game.walk.valleySurface(SIMD2<Float>(35,11))==nil else {throw BootFailure("Gallery boundary")}
+    game.save()
+    guard abs(Game(memory).walk.eye.x-41.8)<0.04 else {throw BootFailure("Gallery resume")}
+    try travel(14,9.25);try travel(0,9.25);try travel(-6.24,5.49);try advance(2)
+    try travel(0,4.75);try travel(0,3);try travel(-6,-8.94);try travel(-4.39,-9.53);try advance(3)
+    try travel(-6,-13.67);game.walk.yaw=0;game.walk.pitch=0.097
     try shot("Archive",false,2048,1280)
-    try travel(0,-20.35);try advance(4);game.tick(1)
+    try travel(-6,-20.35);try advance(4);game.tick(1)
     try shot("Book",false)
     game.keyDown(5);try shot("Map");game.keyDown(53)
     game.keyDown(18);game.tick(1);precondition(game.walk.stage==0)
@@ -246,6 +287,8 @@ func validationFrames(_ rt:Renderer,_ folder:URL)throws{
     try travel(0,-3.6);game.walk.yaw=0;game.walk.pitch=0.132;try shot("Palantir",false,1920,1080)
     try advance(4)
     guard game.vision != nil else{throw BootFailure("Vision start")}
+    game.keyDown(5);game.keyDown(1);game.tick(15);game.keyDown(53)
+    guard !game.paused && game.vision==0 else{throw BootFailure("Menu advanced the vision")}
     game.keyDown(9);game.keyDown(18);game.tick(6);game.keyDown(53)
     guard game.vision==0 && game.walk.stage==4 else{throw BootFailure("Tour changed the vision")}
     game.tick(5.5);try shot("FarWest",false)
@@ -263,7 +306,7 @@ func validationFrames(_ rt:Renderer,_ folder:URL)throws{
     game.keyDown(18);game.tick(1);game.keyDown(20);game.tick(1)
     let last=Game(memory)
     guard last.region == .tower && last.walk.stage==4 && abs(last.walk.eye.z-105)<0.032 && last.cleared(.valley)==4 && last.cleared(.havens)==0 else {throw BootFailure("Tower save")}
-    print("Map, three seals, ascent, study, visions, meadow, individual progress and replay verified")
+    print("Destinations, three seals, ascent, study, visions, meadow, individual progress and replay verified")
     print("Walk, three lights, boarding, voyage, return and replay complete")
 }
 

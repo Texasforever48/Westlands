@@ -6,27 +6,29 @@ Explore Middle-earth on foot or in flight. A native macOS game built with Swift 
   <a href="docs/harbour.jpg"><img src="docs/preview/harbour.webp" width="768" alt="The harbour lights at sunset, seen from the journal"></a>
 </p>
 
-**[Download for Mac (.dmg)](https://github.com/Texasforever48/Westlands/releases/download/v2.4.2/Westlands-2.4.2-macOS-arm64.dmg)** &nbsp; · &nbsp; [Release notes](https://github.com/Texasforever48/Westlands/releases/tag/v2.4.2) &nbsp; · &nbsp; [A Traveller’s Atlas](https://github.com/Texasforever48/Westlands/releases/download/v2.4.2/Westlands-Atlas-2.4.2.pdf) &nbsp; · &nbsp; [GitHub Packages](https://github.com/Texasforever48/Westlands/packages/3494867)
+**[Download for Mac (.dmg)](https://github.com/Texasforever48/Westlands/releases/download/v2.4.3/Westlands-2.4.3-macOS-arm64.dmg)** &nbsp; · &nbsp; [Release notes](https://github.com/Texasforever48/Westlands/releases/tag/v2.4.3) &nbsp; · &nbsp; [A Traveller’s Atlas](https://github.com/Texasforever48/Westlands/releases/download/v2.4.3/Westlands-Atlas-2.4.3.pdf) &nbsp; · &nbsp; [GitHub Packages](https://github.com/Texasforever48/Westlands/packages/3494867)
 
 ## Three journeys
 
 In **the Grey Havens**, follow the lamps down to the White Ship. In **Rivendell**, cross the Bruinen and find the open book by the fire. In **Orthanc**, climb the stairs from the vale of Isengard and look into the Seeing-stone.
 
+In Rivendell, turn right at the courtyard mosaic for the gallery above the falls. The broad stair on the left leads to the library.
+
 Each journey remembers your position, weather and progress. You can leave the road at any time to look through the atlas. The second volume opens in Hobbiton and ends on the slopes of Mount Doom.
 
 ## Play on Mac
 
-**[Download Westlands 2.4.2 for Mac (.dmg)](https://github.com/Texasforever48/Westlands/releases/download/v2.4.2/Westlands-2.4.2-macOS-arm64.dmg)** · Apple silicon · macOS 14 or later
+**[Download Westlands 2.4.3 for Mac (.dmg)](https://github.com/Texasforever48/Westlands/releases/download/v2.4.3/Westlands-2.4.3-macOS-arm64.dmg)** · Apple silicon · macOS 14 or later
 
 1. Open the downloaded disk image. In the harbour window, drag **Westlands** onto **Applications**.
-2. Wait for the copy to finish. In the Finder sidebar, eject **Westlands 2.4.2**.
+2. Wait for the copy to finish. In the Finder sidebar, eject **Westlands 2.4.3**.
 3. Open **Applications** in Finder and double-click **Westlands**. If the game opens, you’re ready to play.
 
 <p align="center">
   <a href="docs/installer.png"><img src="docs/preview/installer.webp" width="768" alt="The Westlands disk image in Finder, with the White Ship app icon on the left and Applications on the right"></a>
 </p>
 
-Prefer the [ZIP archive](https://github.com/Texasforever48/Westlands/releases/download/v2.4.2/Westlands-2.4.2-macOS-arm64.zip)? Unzip it, copy **Westlands.app** from the extracted folder to **Applications**, then follow step 3.
+Prefer the [ZIP archive](https://github.com/Texasforever48/Westlands/releases/download/v2.4.3/Westlands-2.4.3-macOS-arm64.zip)? Unzip it, copy **Westlands.app** from the extracted folder to **Applications**, then follow step 3.
 
 ### First launch
 
@@ -49,7 +51,7 @@ If macOS reports that the app is damaged, contains malware or will harm your Mac
 | Walk or run | W A S D, hold Shift to run |
 | Look and zoom | Mouse or arrow keys, scroll to zoom |
 | Interact | E |
-| Map and quick travel | G or 1 – 3 |
+| Destinations and quick travel | G or 1 – 3 |
 | Weather and sound | Tab and M |
 | Fly, descend and rise | C, then Q and E |
 | Hide the interface or take a photograph | H and P |
@@ -57,27 +59,29 @@ If macOS reports that the app is damaged, contains malware or will harm your Mac
 
 Photographs go to **Pictures/Westlands**. Press **R** on foot to return to the starting point without losing progress.
 
-## The atlas
+## Destinations
 
 <p align="center">
-  <a href="docs/atlas.jpg"><img src="docs/preview/atlas.webp" width="768" alt="The second volume of the atlas, open at Caras Galadhon"></a>
+  <a href="docs/atlas.jpg"><img src="docs/preview/atlas.webp" width="768" alt="Destinations, with three journeys and twenty-four scenic views"></a>
 </p>
 
-Press **V** for nearby views or **B** to set out from Hobbiton. **Return** opens the index. Use the arrow keys to choose a view, **Tab** to change volumes and **Return** to visit. On location, press **Space** to tour the views or **C** to fly freely. **Esc** brings you back to your walk.
+Press **G** to open **Destinations**. All three journeys and all 24 views fit on one page. Click a name or its preview to travel. With the keyboard, use the arrow keys to choose, **Tab** to jump between groups and **Return** to visit. **Esc** closes the page without moving the camera.
+
+On foot, **V** opens the first local view and **B** takes you to Hobbiton. In a view, press **Space** to start or pause the tour, **C** to fly, **Return** to choose another destination or **Esc** to return to your walk.
 
 The three journeys have walking routes. The twelve locations in the second volume are scenic stops with free flight. Flying beyond the intended views can reveal the edges of the scenery.
 
 ### Take the atlas with you
 
-The [26-page book](https://github.com/Texasforever48/Westlands/releases/download/v2.4.2/Westlands-Atlas-2.4.2.pdf) pairs each view with an English and Chinese caption. Select a name in the contents to visit a plate. Select its number to return.
+The [26-page book](https://github.com/Texasforever48/Westlands/releases/download/v2.4.3/Westlands-Atlas-2.4.3.pdf) pairs each view with an English and Chinese caption. Select a name in the contents to visit a plate. Select its number to return.
 
-The [atlas ZIP](https://github.com/Texasforever48/Westlands/releases/download/v2.4.2/Westlands-Atlas-2.4.2.zip) contains 24 JPEGs and a [JSON catalogue](release/Atlas.md) with the camera paths, weather and captions. The same ZIP is available through [GitHub Packages](https://github.com/Texasforever48/Westlands/packages/3494867) for use in other tools.
+The [atlas ZIP](https://github.com/Texasforever48/Westlands/releases/download/v2.4.3/Westlands-Atlas-2.4.3.zip) contains 24 JPEGs and a [JSON catalogue](release/Atlas.md) with the camera paths, weather and captions. The same ZIP is available through [GitHub Packages](https://github.com/Texasforever48/Westlands/packages/3494867) for use in other tools.
 
 [Explore the six chapters, try the Python example or configure Maven](docs/atlas-package.md)
 
 | Maven repository | Artifact |
 | --- | --- |
-| `https://maven.pkg.github.com/texasforever48/Westlands` | `io.github.texasforever48:westlands-atlas:zip:2.4.2` |
+| `https://maven.pkg.github.com/texasforever48/Westlands` | `io.github.texasforever48:westlands-atlas:zip:2.4.3` |
 
 ## Inside the project
 
@@ -99,7 +103,7 @@ The build uses the included meshes and signs the app locally. Once built, it run
 
 ### Verify a download
 
-[DMG checksum](https://github.com/Texasforever48/Westlands/releases/download/v2.4.2/Westlands-2.4.2-macOS-arm64.dmg.sha256) · [ZIP and PDF checksums](https://github.com/Texasforever48/Westlands/releases/download/v2.4.2/SHA256SUMS.txt) · [Public download checks](https://github.com/Texasforever48/Westlands/actions/workflows/verify.yml)
+[DMG checksum](https://github.com/Texasforever48/Westlands/releases/download/v2.4.3/Westlands-2.4.3-macOS-arm64.dmg.sha256) · [ZIP and PDF checksums](https://github.com/Texasforever48/Westlands/releases/download/v2.4.3/SHA256SUMS.txt) · [Public download checks](https://github.com/Texasforever48/Westlands/actions/workflows/verify.yml)
 
 To check the downloads against the corresponding source tag, put the disk image, its .sha256 file, both ZIPs, the PDF and SHA256SUMS.txt in one directory. Run `python3 release/verify_downloads.py PATH_TO_TAGGED_SOURCE PATH_TO_DOWNLOADS` from this checkout.
 
