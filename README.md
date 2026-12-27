@@ -4,7 +4,7 @@ Explore Middle-earth on foot or in flight. A native macOS game built with Swift 
 
 ![The harbour lights at sunset, seen from the journal](docs/harbour.jpg)
 
-[Download for Mac](https://github.com/Texasforever48/Westlands/releases/latest) · [Read A Traveller’s Atlas](https://github.com/Texasforever48/Westlands/releases/download/v2.4.0/Westlands-Atlas-2.4.0.pdf) · [Browse the packages](https://github.com/Texasforever48/Westlands/packages)
+**[Download for Mac](https://github.com/Texasforever48/Westlands/releases/download/v2.4.0/Westlands-2.4.0-macOS-arm64.zip)** &nbsp; · &nbsp; [Release notes](https://github.com/Texasforever48/Westlands/releases/tag/v2.4.0) &nbsp; · &nbsp; [A Traveller’s Atlas](https://github.com/Texasforever48/Westlands/releases/download/v2.4.0/Westlands-Atlas-2.4.0.pdf) &nbsp; · &nbsp; [GitHub Packages](https://github.com/Texasforever48/Westlands/packages/3494867)
 
 ## Three journeys
 
@@ -52,7 +52,9 @@ The three journeys have walking routes. The twelve locations in the second volum
 
 The [26-page book](https://github.com/Texasforever48/Westlands/releases/download/v2.4.0/Westlands-Atlas-2.4.0.pdf) pairs each view with an English and Chinese caption. Select a name in the contents to visit a plate. Select its number to return.
 
-The [atlas ZIP](https://github.com/Texasforever48/Westlands/releases/download/v2.4.0/Westlands-Atlas-2.4.0.zip) contains 24 JPEGs and a [JSON catalogue](release/Atlas.md) with the camera paths, weather and captions. The same ZIP is available through GitHub Packages for use in other tools.
+The [atlas ZIP](https://github.com/Texasforever48/Westlands/releases/download/v2.4.0/Westlands-Atlas-2.4.0.zip) contains 24 JPEGs and a [JSON catalogue](release/Atlas.md) with the camera paths, weather and captions. The same ZIP is available through [GitHub Packages](https://github.com/Texasforever48/Westlands/packages/3494867) for use in other tools.
+
+[Explore the six chapters, try the Python example or configure Maven](docs/atlas-package.md)
 
 | Maven repository | Artifact |
 | --- | --- |
@@ -64,6 +66,12 @@ The [atlas ZIP](https://github.com/Texasforever48/Westlands/releases/download/v2
 - [Language.swift](game/Language.swift) reads the optional [Chinese translations](game/zh-Hans.json). English is the source language. The journal uses Hoefler Text for headings, Baskerville for running text and Songti SC for Chinese.
 - [Assets](Assets) holds the textures, illustrations, cameras and page sound.
 - [Worlds](Worlds) holds the compressed meshes. [SourceModels](SourceModels) and [work](work) contain the base harbour geometry and procedural modelling tools.
+
+### Verify a download
+
+[SHA-256 checksums](https://github.com/Texasforever48/Westlands/releases/download/v2.4.0/SHA256SUMS.txt) · [Public download checks](https://github.com/Texasforever48/Westlands/actions/workflows/verify.yml)
+
+To check all three downloads against the corresponding source tag, put the two ZIPs, the PDF and SHA256SUMS.txt in one directory. Run `python3 release/verify_downloads.py PATH_TO_TAGGED_SOURCE PATH_TO_DOWNLOADS` from this checkout.
 
 ### Test a build
 
