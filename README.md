@@ -4,7 +4,7 @@ Explore Middle-earth on foot or in flight. A native macOS game built with Swift 
 
 ![The harbour lights at sunset, seen from the journal](docs/harbour.jpg)
 
-**[Download for Mac](https://github.com/Texasforever48/Westlands/releases/download/v2.4.0/Westlands-2.4.0-macOS-arm64.zip)** &nbsp; · &nbsp; [Release notes](https://github.com/Texasforever48/Westlands/releases/tag/v2.4.0) &nbsp; · &nbsp; [A Traveller’s Atlas](https://github.com/Texasforever48/Westlands/releases/download/v2.4.0/Westlands-Atlas-2.4.0.pdf) &nbsp; · &nbsp; [GitHub Packages](https://github.com/Texasforever48/Westlands/packages/3494867)
+**[Download for Mac (.dmg)](https://github.com/Texasforever48/Westlands/releases/download/v2.4.0/Westlands-2.4.0-macOS-arm64.dmg)** &nbsp; · &nbsp; [Release notes](https://github.com/Texasforever48/Westlands/releases/tag/v2.4.0) &nbsp; · &nbsp; [A Traveller’s Atlas](https://github.com/Texasforever48/Westlands/releases/download/v2.4.0/Westlands-Atlas-2.4.0.pdf) &nbsp; · &nbsp; [GitHub Packages](https://github.com/Texasforever48/Westlands/packages/3494867)
 
 ## Three journeys
 
@@ -14,16 +14,29 @@ Each journey remembers your position, weather and progress. You can leave the ro
 
 ## Play on Mac
 
-Download [Westlands 2.4.0 for Apple silicon](https://github.com/Texasforever48/Westlands/releases/download/v2.4.0/Westlands-2.4.0-macOS-arm64.zip) on macOS 14 or later. Unzip the folder and open **Westlands.app**. This build is ad hoc signed and has not been notarised by Apple. macOS may block the first launch.
+**[Download Westlands 2.4.0 for Mac (.dmg)](https://github.com/Texasforever48/Westlands/releases/download/v2.4.0/Westlands-2.4.0-macOS-arm64.dmg)** · Apple silicon · macOS 14 or later
 
-To build from source, install the Apple Command Line Tools and double-click **Play.command** or run the following from the project directory.
+1. Open the downloaded disk image. In the harbour window, drag **Westlands** onto **Applications**.
+2. Wait for the copy to finish. In the Finder sidebar, eject **Westlands 2.4.0**.
+3. Open **Applications** in Finder and double-click **Westlands**. If the game opens, you’re ready to play.
 
-```sh
-bash build.sh
-open dist/Westlands.app
-```
+![The Westlands disk image in Finder, with the White Ship app icon on the left and Applications on the right](docs/installer.png)
 
-The build uses the included meshes and signs the app locally. Once built, it runs offline. The first launch compiles the Metal shaders.
+Prefer the [ZIP archive](https://github.com/Texasforever48/Westlands/releases/download/v2.4.0/Westlands-2.4.0-macOS-arm64.zip)? Unzip it, copy **Westlands.app** from the extracted folder to **Applications**, then follow step 3.
+
+### First launch
+
+Westlands is ad hoc signed and has not been notarised by Apple. No Terminal commands are needed.
+
+If macOS says it cannot verify the developer or check the app for malicious software, dismiss the alert. Only continue if you trust the source and are confident the download is intact.
+
+1. Soon after trying to open the app, go to **System Settings → Privacy & Security**.
+2. Scroll to **Security**, find **Westlands** and click **Open Anyway**. Authenticate if prompted, then confirm **Open**.
+3. Next time, open **Westlands** normally from **Applications**.
+
+If macOS reports that the app is damaged, contains malware or will harm your Mac, stop. Do not override that warning. See [Apple’s guidance on opening downloaded apps](https://support.apple.com/en-us/102445).
+
+### Controls
 
 **English is the default.** Press **Esc** to open the journal. Select **Language** and click or press **←** or **→** to switch between English and Simplified Chinese. Your choice takes effect immediately and is saved separately from the journeys.
 
@@ -67,11 +80,24 @@ The [atlas ZIP](https://github.com/Texasforever48/Westlands/releases/download/v2
 - [Assets](Assets) holds the textures, illustrations, cameras and page sound.
 - [Worlds](Worlds) holds the compressed meshes. [SourceModels](SourceModels) and [work](work) contain the base harbour geometry and procedural modelling tools.
 
+### Build from source
+
+To build from source, install the Apple Command Line Tools and double-click **Play.command** or run the following from the project directory.
+
+```sh
+bash build.sh
+open dist/Westlands.app
+```
+
+The build uses the included meshes and signs the app locally. Once built, it runs offline. The first launch compiles the Metal shaders.
+
 ### Verify a download
 
-[SHA-256 checksums](https://github.com/Texasforever48/Westlands/releases/download/v2.4.0/SHA256SUMS.txt) · [Public download checks](https://github.com/Texasforever48/Westlands/actions/workflows/verify.yml)
+[DMG checksum](https://github.com/Texasforever48/Westlands/releases/download/v2.4.0/Westlands-2.4.0-macOS-arm64.dmg.sha256) · [ZIP and PDF checksums](https://github.com/Texasforever48/Westlands/releases/download/v2.4.0/SHA256SUMS.txt) · [Public download checks](https://github.com/Texasforever48/Westlands/actions/workflows/verify.yml)
 
-To check all three downloads against the corresponding source tag, put the two ZIPs, the PDF and SHA256SUMS.txt in one directory. Run `python3 release/verify_downloads.py PATH_TO_TAGGED_SOURCE PATH_TO_DOWNLOADS` from this checkout.
+To check the original three downloads against the corresponding source tag, put the two ZIPs, the PDF and SHA256SUMS.txt in one directory. Run `python3 release/verify_downloads.py PATH_TO_TAGGED_SOURCE PATH_TO_DOWNLOADS` from this checkout.
+
+For the disk image, see the [installer build and verification guide](release/README.md#disk-image).
 
 ### Test a build
 
